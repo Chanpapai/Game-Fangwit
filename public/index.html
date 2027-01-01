@@ -251,6 +251,10 @@
     .m-btn.active { background: var(--brand); border-color: #93c5fd; }
 
     @media (orientation:portrait) and (max-width:900px){body.playing::after{content:'กรุณาหมุนโทรศัพท์เป็นแนวนอน';position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:#071326;color:#fff;font-size:22px;font-weight:700}}
+    #mobile-controls.layout-edit{pointer-events:auto;background:rgba(2,6,23,.2)}
+    #mobile-controls.layout-edit .touch-look-zone{display:none}
+    #mobile-controls.layout-edit .joystick-zone,#mobile-controls.layout-edit .m-btn{outline:2px dashed #60a5fa}
+    #mobile-controls .mobile-btns{display:contents}
     /* Settings / Pause Modal */
     #modal-settings {
       position: fixed; inset: 0; z-index: 30;
@@ -449,6 +453,18 @@
       <div class="modal-row">
         <span style="font-size:14px;">แสดงปุ่มควบคุมบนหน้าจอ (มือถือ)</span>
         <button id="btn-toggle-touch" class="btn btn-secondary btn-sm">ปิดอยู่</button>
+      </div>
+      <div class="field-group">
+        <button id="btn-edit-controls" class="btn btn-primary">จัดตำแหน่ง / ปรับขนาดปุ่ม</button>
+        <div id="control-editor" style="display:none;flex-direction:column;gap:9px;padding:12px;background:#0b1730;border-radius:10px">
+          <small>เลือกปุ่มเพื่อปรับขนาด หรือเปิดโหมดจัดตำแหน่งแล้วลากปุ่มบนหน้าจอ</small>
+          <select id="control-select" style="width:100%">
+            <option value="joystick-zone">จอยสติ๊ก</option><option value="m-btn-punch">ต่อย</option><option value="m-btn-run">วิ่ง</option><option value="m-btn-jump">กระโดด</option><option value="m-btn-crouch">หมอบ</option><option value="m-btn-cam">กล้อง</option>
+          </select>
+          <label>ขนาด: <span id="control-size-label">60</span> px</label>
+          <input id="control-size" type="range" min="42" max="150" value="60">
+          <div style="display:flex;gap:8px"><button id="btn-save-controls" class="btn btn-primary">บันทึก</button><button id="btn-reset-controls" class="btn btn-secondary">คืนค่า</button></div>
+        </div>
       </div>
 
       <hr style="border:none; border-top:1px solid var(--border); margin:4px 0;">
