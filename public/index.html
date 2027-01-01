@@ -255,6 +255,7 @@
     #mobile-controls.layout-edit .touch-look-zone{display:none}
     #mobile-controls.layout-edit .joystick-zone,#mobile-controls.layout-edit .m-btn{outline:2px dashed #60a5fa}
     #mobile-controls .mobile-btns{display:contents}
+    #mobile-controls .m-btn{position:absolute}
     /* Settings / Pause Modal */
     #modal-settings {
       position: fixed; inset: 0; z-index: 30;
@@ -1396,6 +1397,68 @@
       document.getElementById('btn-toggle-hud').textContent = APP.hudHidden ? 'แสดง HUD' : 'ซ่อน HUD';
     }
     const settingsModal = document.getElementById('modal-settings');
+    const controlsRoot=document.getElementById('mobile-controls');
+    const controlEditor=document.getElementById('control-editor');
+    const controlSelect=document.getElementById('control-select');
+    const controlSize=document.getElementById('control-size');
+    const controlSizeLabel=document.getElementById('control-size-label');
+    const controlDefaults={
+      'joystick-zone':{left:18,bottom:22,size:132},
+      'm-btn-punch':{right:18,bottom:162,size:60},
+      'm-btn-run':{right:88,bottom:162,size:60},
+      'm-btn-jump':{right:18,bottom:92,size:60},
+      'm-btn-crouch':{right:88,bottom:92,size:60},
+      'm-btn-cam':{right:158,bottom:92,size:60}
+    };
+    let controlLayout={};
+    try{controlLayout=JSON.parse(localStorage.getItem('fangwit_touch_layout_v1')||'{}')||{};}catch(e){controlLayout={};}
+    function applyControlLayout(){
+      Object.keys(controlDefaults).forEach(id=>{
+        const el=document.getElementById(id),v={...controlDefaults[id],...(controlLayout[id]||{})};
+        el.style.position='absolute';el.style.left=v.left==null?'':v.left+'px';
+        el.style.right=v.left==null?v.right+'px':'';el.style.bottom=v.bottom+'px';
+        el.style.width=v.size+'px';el.style.height=v.size+'px';
+        if(id!=='joystick-zone')el.style.fontSize=Math.max(10,v.size*.18)+'px';
+      });
+    }
+    applyControlLayout();
+    function refreshControlSize(){const id=controlSelect.value,v={...controlDefaults[id],...(controlLayout[id]||{})};controlSize.value=v.size;controlSizeLabel.textContent=v.size;}
+    controlSelect.addEventListener('change',refreshControlSize);
+    controlSize.addEventListener('input',()=>{
+      const id=controlSelect.value,v={...controlDefaults[id],...(controlLayout[id]||{})};
+      v.size=Number(controlSize.value);controlLayout[id]=v;controlSizeLabel.textContent=v.size;applyControlLayout();
+    });
+    let layoutEditing=false;
+    document.getElementById('btn-edit-controls').addEventListener('click',()=>{
+      layoutEditing=!layoutEditing;controlsRoot.classList.toggle('layout-edit',layoutEditing);
+      controlEditor.style.display=layoutEditing?'flex':'none';
+      document.getElementById('btn-edit-controls').textContent=layoutEditing?'เสร็จสิ้นการจัดปุ่ม':'จัดตำแหน่ง / ปรับขนาดปุ่ม';
+      if(layoutEditing){APP.paused=true;mobileControlsEl.classList.add('active');}
+      else{APP.paused=false;settingsModal.classList.remove('active');}
+    });
+    document.getElementById('btn-save-controls').addEventListener('click',()=>{
+      try{localStorage.setItem('fangwit_touch_layout_v1',JSON.stringify(controlLayout));}catch(e){}
+    });
+    document.getElementById('btn-reset-controls').addEventListener('click',()=>{
+      controlLayout={};applyControlLayout();refreshControlSize();
+    });
+    Object.keys(controlDefaults).forEach(id=>{
+      const el=document.getElementById(id);let drag=null;
+      el.addEventListener('pointerdown',e=>{
+        if(!layoutEditing)return;e.preventDefault();e.stopPropagation();
+        const rect=el.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,left:rect.left,bottom:innerHeight-rect.bottom};
+        el.setPointerCapture(e.pointerId);
+      });
+      el.addEventListener('pointermove',e=>{
+        if(!drag||!layoutEditing)return;
+        const left=Math.max(0,Math.min(innerWidth-el.offsetWidth,drag.left+e.clientX-drag.x));
+        const bottom=Math.max(0,Math.min(innerHeight-el.offsetHeight,drag.bottom-(e.clientY-drag.y)));
+        const v={...(controlLayout[id]||controlDefaults[id]),left,bottom};delete v.right;controlLayout[id]=v;
+        el.style.left=left+'px';el.style.right='';el.style.bottom=bottom+'px';
+      });
+      const end=()=>{drag=null;};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+    });
+    refreshControlSize();
     function toggleSettingsModal() {
       APP.paused = !APP.paused;
       settingsModal.classList.toggle('active', APP.paused);
