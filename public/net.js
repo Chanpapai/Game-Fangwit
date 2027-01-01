@@ -29,7 +29,9 @@
     if (ws && ws.readyState === 1 && performance.now() - last > 100) {
       last = performance.now(); const c = api.cfg, t = c.tints || {};
       ws.send(JSON.stringify({ x: p.pos.x, y: p.pos.y, z: p.pos.z, r: p.rotY, c: c.costume, g: c.gender, h: t.hair, s: t.skin, a: this.anim, v: this.rate, p: this.punch }));
-    }
+    }let d = document.getElementById('dbg');
+if (!d) { d = document.createElement('div'); d.id = 'dbg'; d.style.cssText = 'position:fixed;top:60px;left:14px;z-index:99;background:#000;color:#fff;padding:6px'; document.body.appendChild(d); }
+d.textContent = this.list.map(a => a.name + ' ชุด: ' + a.c).join(' | ') || 'ไม่มีผู้เล่นอื่น';
     const ids = new Set(this.list.map(a => a.id));
     for (const [id, o] of others) if (!ids.has(id)) { free(scene, o); others.delete(id); }
     for (const a of this.list) {
