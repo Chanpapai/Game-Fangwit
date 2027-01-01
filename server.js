@@ -12,6 +12,8 @@ async function createServer(db) {
   await db.query('CREATE TABLE IF NOT EXISTS players (token_hash text PRIMARY KEY, ic_name text NOT NULL, oc_name text NOT NULL, ic_age int NOT NULL, ig_link text NOT NULL, created_at timestamptz DEFAULT now())');
   await db.query('CREATE TABLE IF NOT EXISTS skins (skin text PRIMARY KEY, token_hash text NOT NULL, ic_name text NOT NULL, last_seen bigint NOT NULL)');
   const app = express(), live = new Map(), doors = {};
+  const HP = new Map(); // token_hash -> เลือด (รีเฟรชหน้าแล้วเลือดไม่เต็มเอง)
+  const hp = th => HP.has(th) ? HP.get(th) : 100;
   app.use(express.json({ limit: '4kb' }));
   const find = async t => (await db.query('SELECT token_hash, ic_name FROM players WHERE token_hash=$1', [hash(t)])).rows[0];
   const online = th => [...live.values()].some(v => v.th === th);
@@ -59,6 +61,23 @@ async function createServer(db) {
   app.use(express.static(path.join(__dirname, 'public')));
   const server = http.createServer(app), wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16384 });
   const send = (ws, o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
+  // ต่อย: โดนคนที่ใกล้ที่สุดข้างหน้า ระยะ 1.6 ม.
+  function hit(me) {
+    const now = Date.now();
+    if (!me.pos || hp(me.th) <= 0 || now - (me.punched || 0) < 700) return;
+    me.punched = now;
+    const [x, y, z, r] = me.pos; let best = null, near = 1.6;
+    for (const v of live.values()) {
+      if (v.th === me.th || !v.pos || hp(v.th) <= 0) continue;
+      const dx = v.pos[0] - x, dz = v.pos[2] - z, d = Math.hypot(dx, dz);
+      const facing = d < 0.01 || (dx * Math.sin(r) + dz * Math.cos(r)) / d > 0.5; // ข้างหน้า ±60°
+      if (d <= near && Math.abs(v.pos[1] - y) < 1.2 && facing) { best = v; near = d; }
+    }
+    if (!best) return;
+    const th = best.th, left = Math.max(0, hp(th) - 10);
+    HP.set(th, left);
+    if (!left) setTimeout(() => HP.delete(th), 4000).unref(); // ล้ม 4 วินาทีแล้วฟื้น
+  }
   wss.on('connection', ws => {
     let id, joining = false;
     ws.on('message', async raw => {
@@ -73,6 +92,7 @@ async function createServer(db) {
         seen(p.token_hash); return send(ws, { you: id });
       }
       const me = live.get(id); if (!me) return;
+      if (m.punch === true) { hit(me); return; }
       if (m.rtc) { const to = live.get(m.rtc.to); if (to) send(to.ws, { rtc: { from: id, data: m.rtc.data } }); return; }
       if (typeof m.door === 'string' && m.door.length <= 40 && (m.door in doors || Object.keys(doors).length < 100)) { doors[m.door] = !!m.open; return; }
       if ([m.x, m.y, m.z, m.r].every(Number.isFinite)) {
@@ -86,8 +106,8 @@ async function createServer(db) {
     ws.on('close', () => { const me = live.get(id); live.delete(id); if (me) seen(me.th); });
   });
   timers.push(setInterval(() => {
-    const all = [...live].filter(([, v]) => v.pos).map(([id, v]) => ({ id, name: v.name, pos: v.pos, ...v.look }));
-    for (const [id, v] of live) send(v.ws, { players: all.filter(a => a.id !== id), doors });
+    const all = [...live].filter(([, v]) => v.pos).map(([id, v]) => ({ id, name: v.name, pos: v.pos, hp: hp(v.th), ...v.look }));
+    for (const [id, v] of live) send(v.ws, { players: all.filter(a => a.id !== id), doors, hp: hp(v.th) });
   }, 100));
   timers.forEach(t => t.unref());
   server.on('close', () => timers.forEach(clearInterval));

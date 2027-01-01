@@ -21,7 +21,7 @@
       const m = JSON.parse(e.data);
       if (m.you) { myId = m.you; if (NET.onjoin) NET.onjoin(); }
       else if (m.rtc) signal(m.rtc.from, m.rtc.data);
-      else if (m.players) { NET.list = m.players; NET.doors = m.doors || {}; syncDoors(); syncPeers(); }
+      else if (m.players) { NET.list = m.players; if (window.setHp && Number.isFinite(m.hp)) window.setHp(m.hp); NET.doors = m.doors || {}; syncDoors(); syncPeers(); }
     };
   }
   function syncDoors() {
@@ -88,9 +88,11 @@
   bar.style.cssText = 'position:fixed;left:14px;top:60px;z-index:20;display:none;gap:6px;flex-wrap:wrap;max-width:70vw';
   const button = () => { const b = document.createElement('button'); b.type = 'button'; b.style.cssText = 'padding:9px 12px;border-radius:20px;border:1px solid #fff6;background:#0f172acc;color:#fff;font:600 13px sans-serif;touch-action:none;cursor:pointer'; bar.appendChild(b); return b; };
   const micBtn = button(), rangeBtn = button(), modeBtn = button();
+  const micImg = document.createElement('img'); micImg.draggable = false; micImg.style.cssText = 'display:block;width:56px;height:56px;pointer-events:none';
+  micBtn.appendChild(micImg); micBtn.style.cssText = 'padding:0;border:0;background:none;touch-action:none;cursor:pointer';
   function paint() {
-    micBtn.textContent = talking ? '🎙️ กำลังพูด' : holdMode ? '🔇 กดค้างเพื่อพูด (T)' : '🔇 ปิดไมค์ (T)';
-    micBtn.style.background = talking ? '#16a34a' : '#0f172acc';
+    micImg.src = 'assets/ui/mic_' + (talking ? 'on' : 'off') + '.png';
+    micBtn.title = micImg.alt = talking ? 'กำลังพูด (T)' : holdMode ? 'กดค้างเพื่อพูด (T)' : 'ปิดไมค์ (T)';
     rangeBtn.textContent = '📢 ' + RANGES[range][0] + ' ' + RANGES[range][1] + ' ม.';
     modeBtn.textContent = 'โหมด: ' + (holdMode ? 'กดค้าง' : 'กดเปิด/ปิด');
   }
@@ -121,11 +123,18 @@
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.7, 10), new THREE.MeshLambertMaterial({ color: 0x35a8f5 })); body.position.y = 0.85;
     c.width = 256; c.height = 64; x.font = 'bold 32px sans-serif'; x.textAlign = 'center'; x.fillStyle = '#fff'; x.strokeStyle = '#000'; x.lineWidth = 5; x.strokeText(name, 128, 44); x.fillText(name, 128, 44);
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c) })); tag.scale.set(2, 0.5, 1); tag.position.y = 2.1;
-    g.add(body, tag); scene.add(g); return g;
+    const bg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x17131a })), fg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xe0245e }));
+    bg.scale.set(0.84, 0.11, 1); bg.position.y = 1.92; fg.center.set(0, 0.5); fg.scale.set(0.8, 0.07, 1); fg.position.y = 1.92; fg.renderOrder = 1; fg.material.depthTest = false;
+    g.userData.setHp = h => { fg.scale.x = Math.max(0.001, 0.8 * h / 100); fg.center.x = 0.4 / fg.scale.x; };
+    g.add(body, tag, bg, fg); scene.add(g); return g;
   }
   window.NET = { list: [], doors: {},
     setActive(on) { active = on; bar.style.display = on ? 'flex' : 'none'; if (!on) talk(false); },
     setMap(m) { map = m; },
+    hit() {
+      last = 0; // ส่งตำแหน่งล่าสุดในเฟรมถัดไป
+      send({ punch: true });
+    },
     door(id, open) { hold[id] = performance.now() + 600; send({ door: id, open }); },
     positions() { return [...others.values()].map(o => o.g.position); },
     // ชนกับผู้เล่นอื่น: ห้ามเดินเข้าใกล้กว่า 0.6 ม. แต่ถ้าซ้อนกันอยู่ให้เดินออกได้
@@ -161,6 +170,7 @@
         // glide between the 10 updates per second
         const k = Math.min(1, api.dt * 12);
         o.g.position.x += (a.pos[0] - o.g.position.x) * k; o.g.position.y += (a.pos[1] - o.g.position.y) * k; o.g.position.z += (a.pos[2] - o.g.position.z) * k;
+        o.g.userData.setHp(a.hp === undefined ? 100 : a.hp);
         const turn = a.pos[3] - o.g.rotation.y; o.g.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
         if (o.mesh && o.mesh.userData.mixer) { api.play(o.mesh, a.a, a.v); o.mesh.userData.mixer.update(api.dt); if (a.p >= 0) api.punch(a.p, o.mesh); }
       }

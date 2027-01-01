@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <title>FANGWIT ROLEPLAY — โรงเรียนฝางวิทยายน 3D</title>
+  <link rel="icon" href="assets/ui/icon.png" />
   <style>
     :root {
       --bg: #0b1020;
@@ -267,16 +268,24 @@
     }
     #error-overlay.active { display: flex; }
     @media (pointer: coarse) { .keybinds-bar { display: none; } }
-  #vitals{position:absolute;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top,0px));width:min(220px,50vw);pointer-events:none;z-index:5}
-.vb{position:relative;height:16px;margin-bottom:4px;background:rgba(0,0,0,.55);border-radius:4px;overflow:hidden;font-size:11px;color:#fff}
-.vb i{position:absolute;inset:0 auto 0 0;width:100%}.vb span{position:relative;padding-left:6px}
 #hurt{position:fixed;inset:0;background:#b00;opacity:0;pointer-events:none;transition:opacity .25s}
 .g-btn{padding:8px 16px;border:2px solid #f5b301;border-radius:6px;background:#111a2e;color:#fff;font-weight:700}
-#vitals{left:calc(10px + env(safe-area-inset-left,0px));top:auto;transform:none;bottom:calc(10px + env(safe-area-inset-bottom,0px));width:min(260px,44vw)}
-@media (pointer:coarse){#vitals{bottom:calc(175px + env(safe-area-inset-bottom,0px));width:min(190px,40vw)}}
-.vr{display:flex;align-items:center;gap:4px;margin-top:4px}.vr em{width:26px;height:26px;flex:none;display:grid;place-items:center;font-style:normal;background:#17131a;border:2px solid;border-radius:50%;color:#fff}
-.vr .vb{flex:1;margin:0;height:18px;border:2px solid #17131a;border-radius:9px;box-shadow:0 2px 5px #0008}.vb i{transition:width .2s}
-@media (pointer:fine){#vitals{bottom:70px}}
+#vitals{position:absolute;left:calc(10px + env(safe-area-inset-left,0px));bottom:calc(70px + env(safe-area-inset-bottom,0px));width:min(360px,60vw);pointer-events:none;z-index:5}
+@media (pointer:coarse){#vitals{bottom:calc(166px + env(safe-area-inset-bottom,0px));width:min(260px,52vw)}}
+.vbar{position:relative}.vbar img{display:block;width:100%}
+.vg{position:absolute;overflow:hidden;font:700 10px/1 var(--font);color:#fff;text-shadow:0 1px 2px #000}
+#hp-bar{left:33.2%;width:56.8%;top:19.3%;height:18.7%}
+#st-bar{left:39%;width:53.6%;top:51.5%;height:24.5%}
+.vg i{position:absolute;top:0;bottom:0;right:0;width:0;background:#0b1020ee;transition:width .2s}
+.vg b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+#ar-row{font-size:12px;font-weight:700;color:#8fd3ff;padding-left:12px}
+.m-btn.art{width:68px;height:68px;padding:0;background:none;border:0}
+.m-btn.art img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+.m-btn.art:active,.m-btn.art.active{transform:scale(.9);filter:brightness(1.35) drop-shadow(0 0 8px #35c8f5)}
+.m-btn.art.cooling{filter:grayscale(.8) brightness(.6)}
+.mobile-btns{grid-template-columns:repeat(2,68px);justify-items:center;align-items:center}
+.start-logo{display:block;max-width:100%;max-height:min(110px,18vh);margin:0 auto 6px}
+#screen-start{overflow:auto;align-items:flex-start}#screen-start .start-card{margin:auto}
 #loading{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:50;display:none;padding:10px 18px;border-radius:20px;background:#0a2d5cee;color:#fff;font-weight:700;white-space:nowrap;pointer-events:none}
 </style>
 </head>
@@ -298,7 +307,7 @@
     <div class="glass start-card">
       <div>
         <span class="badge">Phase 1 • 3D Playable Prototype</span>
-        <h1 class="start-title">FANGWIT ROLEPLAY</h1>
+        <h1 class="start-title"><img class="start-logo" src="assets/ui/logo.png" alt="FANGWIT ROLEPLAY"></h1>
         <p class="start-sub">โรงเรียนฝางวิทยายน จังหวัดขอนแก่น — Open World 3D</p>
       </div>
 
@@ -368,7 +377,7 @@
   </section>
 
   <!-- 3. IN-GAME HUD -->
-  <section id="screen-game" class="screen"><div id="vitals"><div class="vr"><em style="border-color:#e0245e">❤</em><div class="vb"><i id="hp-fill" style="background:#e0245e"></i><span><b id="hp-num">0/100</b></span></div></div><div class="vr"><em style="border-color:#2196d8">🛡</em><div class="vb"><i id="ar-fill" style="background:#2196d8"></i><span><b id="ar-num">0/100</b></span></div></div><div class="vr"><em style="border-color:#d9a400">⚡</em><div class="vb"><i id="st-fill" style="background:#d9a400"></i><span><b id="st-num">0/100</b></span></div></div></div><div id="hurt"></div>
+  <section id="screen-game" class="screen"><div id="vitals"><div class="vbar"><img src="assets/ui/vitals.png" alt=""><div class="vg" id="hp-bar"><i id="hp-fill"></i><b id="hp-num">100</b></div><div class="vg" id="st-bar"><i id="st-fill"></i><b id="st-num">100</b></div></div><div id="ar-row" hidden>🛡 <b id="ar-num">0</b></div></div><div id="hurt"></div>
     <div class="hud-top">
       <div class="hud-left hud-hideable">
         <div class="glass zone-pill">
@@ -401,6 +410,7 @@
         <span><kbd>Shift</kbd> วิ่ง</span>
         <span><kbd>Space</kbd> กระโดด</span>
         <span><kbd>C</kbd> หมอบ</span>
+        <span><kbd>F</kbd> ต่อย</span>
         <span><kbd>ลากเมาส์ / คลิก</kbd> หมุนกล้อง</span>
         <span><kbd>ล้อเมาส์</kbd> ซูม</span>
         <span><kbd>V</kbd> สลับมุมมอง</span>
@@ -415,9 +425,9 @@
     </div>
     <div class="touch-look-zone" id="touch-look-zone"></div>
     <div class="mobile-btns">
-      <button class="m-btn" id="m-btn-punch">ต่อย</button>
-      <button class="m-btn" id="m-btn-run">วิ่ง</button>
-      <button class="m-btn" id="m-btn-jump">กระโดด</button>
+      <button class="m-btn art" id="m-btn-punch" aria-label="ต่อย"><img src="assets/ui/punch.png" alt="ต่อย" draggable="false"></button>
+      <button class="m-btn art" id="m-btn-run" aria-label="วิ่ง"><img src="assets/ui/run.png" alt="วิ่ง" draggable="false"></button>
+      <button class="m-btn art" id="m-btn-jump" aria-label="กระโดด"><img src="assets/ui/jump.png" alt="กระโดด" draggable="false"></button>
       <button class="m-btn" id="m-btn-crouch">หมอบ</button>
       <button class="m-btn" id="m-btn-cam">กล้อง</button>
     </div>
@@ -1117,10 +1127,12 @@
 
     // HP / Stamina / Punch
     const vit={ar:0,hp:100,st:100,wait:0,cool:0,swing:0,tired:false};
-    function punch(){ if(APP.mode!=='game'||APP.paused||vit.cool>0||vit.hp<=0)return; vit.wait=1;vit.cool=0.75;vit.swing=0.7; }
+    function punch(){ if(APP.mode!=='game'||APP.paused||vit.cool>0||vit.hp<=0||vit.st<10)return; vit.st-=10;vit.wait=1;vit.cool=0.75;vit.swing=0.7;
+      if(window.NET)NET.hit(); }
     window.armor=n=>{vit.ar=Math.max(0,Math.min(100,n));};
-    window.damage=n=>{const a=Math.min(vit.ar,n);vit.ar-=a;n-=a;vit.hp=Math.max(0,vit.hp-n);const f=document.getElementById('hurt');f.style.opacity=0.45;setTimeout(()=>f.style.opacity=0,180);
-      if(vit.hp===0)setTimeout(()=>{vit.hp=100;vit.st=100;},4000);};
+    function flash(){const f=document.getElementById('hurt');f.style.opacity=0.45;setTimeout(()=>f.style.opacity=0,180);}
+    // เลือดจริงคุมโดยเซิร์ฟเวอร์ (ทุกคนเห็นค่าเดียวกัน)
+    window.setHp=n=>{if(n<vit.hp)flash();if(vit.hp<=0&&n>0){vit.st=100;playerState.crouching=false;}vit.hp=n;};
     function aim(a,c,w,dir){
       const b=playerMesh.getObjectByName('b'+a),k=playerMesh.getObjectByName('b'+c); if(!b||!k)return;
       playerMesh.updateMatrixWorld(true);
@@ -1145,7 +1157,11 @@
       vit.cool-=dt;vit.swing-=dt;vit.wait-=dt;
       if(running){vit.st=Math.max(0,vit.st-14*dt);vit.wait=1;} else if(vit.wait<=0)vit.st=Math.min(100,vit.st+22*dt);
       if(vit.st<=0)vit.tired=true; if(vit.st>25)vit.tired=false;
-      for(const k of ['hp','ar','st']){document.getElementById(k+'-fill').style.width=vit[k]+'%';document.getElementById(k+'-num').textContent=Math.ceil(vit[k])+'/100';}
+      for(const k of ['hp','st']){document.getElementById(k+'-fill').style.width=(100-vit[k])+'%';document.getElementById(k+'-num').textContent=Math.ceil(vit[k]);}
+      document.getElementById('ar-row').hidden=!vit.ar;document.getElementById('ar-num').textContent=vit.ar;
+      document.getElementById('m-btn-punch').classList.toggle('cooling',vit.cool>0||vit.st<10||vit.hp<=0);
+      document.getElementById('m-btn-jump').classList.toggle('cooling',vit.st<8||vit.hp<=0);
+      document.getElementById('m-btn-run').classList.toggle('cooling',vit.tired||vit.hp<=0);
     }
     window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mobileInput.x=mobileInput.y=0;mobileInput.run=mobileInput.jump=false;});
     // pinch zoom

@@ -20,6 +20,16 @@ test('register gate and seeing other players', async () => {
   const seen = await new Promise(r => b.on('message', d => { const m = JSON.parse(d); if (m.players && m.players.length && m.doors.D1) r(m.players); }));
   assert.equal(seen[0].name, 'สมชาย'); assert.equal(seen[0].ig, undefined);
   assert.deepEqual([seen[0].c, seen[0].a, seen[0].v, seen[0].s], ['11803', 'walk', 3, null]);
+  // ต่อยแล้วเลือดลด: หันหน้าเข้าหา + อยู่ในระยะ
+  const next = w => new Promise(r => w.once('message', d => r(JSON.parse(d))));
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  a.send(JSON.stringify({ x: 0, y: 0, z: 0, r: 0 })); b.send(JSON.stringify({ x: 0, y: 0, z: 1, r: 0 }));
+  await wait(150);
+  a.send(JSON.stringify({ punch: true })); a.send(JSON.stringify({ punch: true })); // คูลดาวน์: นับครั้งเดียว
+  await wait(250);
+  assert.equal((await next(b)).hp, 90); assert.equal((await next(a)).hp, 100);
+  b.send(JSON.stringify({ punch: true })); await wait(250); // b หันหลังให้ a
+  assert.equal((await next(a)).hp, 100);
   // ยังไม่ครบ 2 วัน = ยังเป็นของเจ้าของ, เกินแล้ว = ว่าง
   a.close(); await new Promise(r => setTimeout(r, 200));
   const now = Date.now, day = 24 * 60 * 60 * 1000;
