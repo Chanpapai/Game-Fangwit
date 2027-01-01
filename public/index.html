@@ -273,7 +273,7 @@
 #hurt{position:fixed;inset:0;background:#b00;opacity:0;pointer-events:none;transition:opacity .25s}
 .g-btn{padding:8px 16px;border:2px solid #f5b301;border-radius:6px;background:#111a2e;color:#fff;font-weight:700}
 #vitals{left:calc(10px + env(safe-area-inset-left,0px));top:auto;transform:none;bottom:calc(10px + env(safe-area-inset-bottom,0px));width:min(260px,44vw)}
-@media (pointer:coarse){#vitals{bottom:calc(175px + env(safe-area-inset-bottom,0px));width:min(190px,40vw)}}
+@media (pointer:coarse){#vitals{left:calc(12px + env(safe-area-inset-left,0px));top:auto;transform:none;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(250px,36vw)}}
 .vr{display:flex;align-items:center;gap:4px;margin-top:4px}.vr em{width:26px;height:26px;flex:none;display:grid;place-items:center;font-style:normal;background:#17131a;border:2px solid;border-radius:50%;color:#fff}
 .vr .vb{flex:1;margin:0;height:18px;border:2px solid #17131a;border-radius:9px;box-shadow:0 2px 5px #0008}.vb i{transition:width .2s}
 @media (pointer:fine){#vitals{bottom:70px}}
@@ -1117,9 +1117,9 @@
 
     // HP / Stamina / Punch
     const vit={ar:0,hp:100,st:100,wait:0,cool:0,swing:0,tired:false};
-    function punch(){ if(APP.mode!=='game'||APP.paused||vit.cool>0||vit.hp<=0)return; vit.wait=1;vit.cool=0.75;vit.swing=0.7; }
+    function punch(){ if(APP.mode!=='game'||APP.paused||vit.cool>0||vit.hp<=0||vit.st<6)return; vit.st=Math.max(0,vit.st-6);vit.wait=1;vit.cool=0.75;vit.swing=0.7; }
     window.armor=n=>{vit.ar=Math.max(0,Math.min(100,n));};
-    window.damage=n=>{const a=Math.min(vit.ar,n);vit.ar-=a;n-=a;vit.hp=Math.max(0,vit.hp-n);const f=document.getElementById('hurt');f.style.opacity=0.45;setTimeout(()=>f.style.opacity=0,180);
+    window.damage=n=>{n=Math.max(0,Number(n)||0);const a=Math.min(vit.ar,n);vit.ar-=a;n-=a;vit.hp=Math.max(0,vit.hp-n);const f=document.getElementById('hurt');f.style.opacity=0.45;setTimeout(()=>f.style.opacity=0,180);
       if(vit.hp===0)setTimeout(()=>{vit.hp=100;vit.st=100;},4000);};
     function aim(a,c,w,dir){
       const b=playerMesh.getObjectByName('b'+a),k=playerMesh.getObjectByName('b'+c); if(!b||!k)return;
