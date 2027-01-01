@@ -1,0 +1,2154 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>FANGWIT ROLEPLAY — โรงเรียนฝางวิทยายน 3D</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --surface: rgba(15, 23, 42, 0.84);
+      --surface-solid: #111827;
+      --border: rgba(148, 163, 184, 0.22);
+      --ink: #f8fafc;
+      --muted: #94a3b8;
+      --brand: #2563eb;
+      --brand-hover: #1d4ed8;
+      --accent: #f59e0b;
+      --danger: #ef4444;
+      --success: #10b981;
+      --radius: 14px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Thai", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg); color: var(--ink);
+      font-family: var(--font); user-select: none;
+    }
+
+    #webgl-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+      z-index: 1;
+    }
+
+    /* Screens */
+    .screen {
+      position: fixed; inset: 0; z-index: 10;
+      display: none;
+    }
+    .screen.active { display: flex; }
+
+    /* Glass Panel */
+    .glass {
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .btn {
+      font: inherit; font-weight: 600; font-size: 14px;
+      padding: 10px 18px; border-radius: 10px;
+      border: 1px solid transparent; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .btn-primary { background: var(--brand); color: #fff; }
+    .btn-primary:hover { background: var(--brand-hover); }
+    .btn-accent { background: var(--accent); color: #0f172a; }
+    .btn-accent:hover { background: #d97706; color: #fff; }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--ink); border-color: var(--border);
+    }
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.15); }
+    .btn-sm { padding: 7px 12px; font-size: 13px; border-radius: 8px; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      letter-spacing: 0.4px; text-transform: uppercase;
+      background: rgba(245, 158, 11, 0.16); color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    /* ==================== START SCREEN ==================== */
+    #screen-start {
+      align-items: center; justify-content: center; padding: 20px;
+      background: radial-gradient(circle at center, rgba(11, 16, 32, 0.25) 0%, rgba(11, 16, 32, 0.78) 100%);
+    }
+    .start-card {
+      width: 100%; max-width: 480px; padding: 28px;
+      display: flex; flex-direction: column; gap: 18px;
+    }
+    .start-title {
+      margin: 0; font-size: 32px; font-weight: 800; letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #ffffff 0%, #93c5fd 55%, #fbbf24 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .start-sub { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+
+    .field-group { display: flex; flex-direction: column; gap: 6px; }
+    .field-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .input {
+      width: 100%; padding: 11px 14px; border-radius: 10px;
+      background: rgba(15, 23, 42, 0.9); color: var(--ink);
+      border: 1px solid var(--border); font: inherit; font-size: 15px;
+    }
+    .input:focus { outline: none; border-color: var(--brand); }
+
+    .preset-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .preset-btn {
+      padding: 9px 8px; border-radius: 9px; font-size: 13px; font-weight: 600;
+      background: rgba(255,255,255,0.06); color: var(--muted);
+      border: 1px solid var(--border); cursor: pointer; text-align: center;
+    }
+    .preset-btn.active {
+      background: rgba(37, 99, 235, 0.25); color: #fff; border-color: var(--brand);
+    }
+
+    .info-note {
+      font-size: 12px; line-height: 1.5; color: var(--muted);
+      background: rgba(255, 255, 255, 0.04); padding: 10px 12px;
+      border-radius: 10px; border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    /* ==================== CHARACTER CREATOR ==================== */
+    #screen-creator {
+      flex-direction: row; justify-content: flex-end; align-items: stretch;
+      padding: 16px; pointer-events: none;
+    }
+    .creator-hint {
+      position: fixed; left: 20px; bottom: 20px; pointer-events: none;
+      padding: 8px 14px; font-size: 13px; color: var(--ink);
+    }
+    .creator-panel {
+      pointer-events: auto; width: 100%; max-width: 390px;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .creator-header {
+      padding: 16px 20px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .creator-header h2 { margin: 0; font-size: 18px; }
+    .creator-tabs { flex-wrap: wrap;
+      display: flex; gap: 4px; padding: 8px 12px;
+      border-bottom: 1px solid var(--border); overflow-x: auto;
+    }
+    .tab-btn {
+      padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
+      background: transparent; color: var(--muted); border: none; cursor: pointer; white-space: nowrap;
+    }
+    .tab-btn.active { background: var(--brand); color: #fff; }
+
+    .creator-body {
+      flex: 1; overflow-y: auto; padding: 16px 20px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .option-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .opt-card {
+      padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 500;
+      background: rgba(255,255,255,0.05); color: var(--ink);
+      border: 1px solid var(--border); cursor: pointer; text-align: left;
+    }
+    .opt-card.active {
+      background: rgba(37, 99, 235, 0.25); border-color: #60a5fa; font-weight: 700;
+    }
+    .color-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .swatch {
+      width: 30px; height: 30px; border-radius: 50%; cursor: pointer;
+      border: 2px solid rgba(255,255,255,0.25); transition: transform 0.12s;
+    }
+    .swatch.active { border-color: #fff; transform: scale(1.15); box-shadow: 0 0 0 2px var(--brand); }
+
+    .creator-footer {
+      padding: 14px 20px; border-top: 1px solid var(--border);
+      display: flex; gap: 10px;
+    }
+
+    @media (max-width: 768px) {
+      #screen-creator { flex-direction: column; justify-content: flex-end; padding: 10px; }
+      .creator-panel { max-width: 100%; max-height: 54vh; }
+      .creator-hint { top: 12px; bottom: auto; left: 12px; }
+    }
+
+    /* ==================== IN-GAME HUD ==================== */
+    #screen-game {
+      pointer-events: none; flex-direction: column; justify-content: space-between;
+      padding: 14px;
+    }
+    .hud-top {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+    }
+    .hud-left { display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
+    .zone-pill {
+      padding: 6px 12px; font-size: 12px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px; max-width: 240px;
+    }
+
+    .hud-right {
+      display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+      pointer-events: auto;
+    }
+    .player-card {
+      padding: 8px 14px; display: flex; align-items: center; gap: 12px;
+    }
+    .hud-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+    .hud-bottom {
+      display: flex; justify-content: center; align-items: flex-end;
+      pointer-events: none;
+    }
+    .keybinds-bar {
+      padding: 7px 14px; font-size: 12px; color: var(--muted);
+      display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;
+    }
+    .keybinds-bar kbd {
+      background: rgba(255,255,255,0.12); color: #fff;
+      padding: 1px 6px; border-radius: 5px; font-family: inherit; font-weight: 700;
+    }
+
+    .hud-hidden .hud-hideable { opacity: 0; pointer-events: none !important; }
+
+    /* Mobile Touch Controls */
+    #mobile-controls {
+      position: fixed; inset: 0; z-index: 12; pointer-events: none; display: none;
+    }
+    #mobile-controls.active { display: block; }
+    .joystick-zone {
+      position: absolute; left: 18px; bottom: 22px; width: 132px; height: 132px;
+      border-radius: 50%; background: rgba(15, 23, 42, 0.42);
+      border: 2px solid rgba(255,255,255,0.22); pointer-events: auto; touch-action: none;
+    }
+    .joystick-knob {
+      position: absolute; left: 50%; top: 50%; width: 52px; height: 52px;
+      margin: -26px 0 0 -26px; border-radius: 50%;
+      background: rgba(255,255,255,0.85); box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      pointer-events: none;
+    }
+    .touch-look-zone {
+      position: absolute; right: 0; top: 80px; bottom: 0; width: 55%;
+      pointer-events: auto; touch-action: none;
+    }
+    .mobile-btns {
+      position: absolute; right: 18px; bottom: 22px;
+      display: grid; grid-template-columns: repeat(2, 60px); gap: 10px;
+      pointer-events: auto;
+    }
+    .m-btn {
+      width: 60px; height: 60px; border-radius: 50%;
+      background: rgba(15, 23, 42, 0.72); color: #fff;
+      border: 1.5px solid rgba(255,255,255,0.28); font-size: 11px; font-weight: 700;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      cursor: pointer; touch-action: manipulation;
+    }
+    .m-btn.active { background: var(--brand); border-color: #93c5fd; }
+
+    /* Settings / Pause Modal */
+    #modal-settings {
+      position: fixed; inset: 0; z-index: 30;
+      background: rgba(2, 6, 23, 0.7); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    #modal-settings.active { display: flex; }
+    .modal-card { width: 100%; max-width: 440px; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+    .modal-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+    /* Error Overlay */
+    #error-overlay {
+      position: fixed; inset: 0; z-index: 99; background: #0f172a; color: #f8fafc;
+      display: none; align-items: center; justify-content: center; padding: 24px; text-align: center;
+    }
+    #error-overlay.active { display: flex; }
+    @media (pointer: coarse) { .keybinds-bar { display: none; } }
+  #vitals{position:absolute;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top,0px));width:min(220px,50vw);pointer-events:none;z-index:5}
+.vb{position:relative;height:16px;margin-bottom:4px;background:rgba(0,0,0,.55);border-radius:4px;overflow:hidden;font-size:11px;color:#fff}
+.vb i{position:absolute;inset:0 auto 0 0;width:100%}.vb span{position:relative;padding-left:6px}
+#hurt{position:fixed;inset:0;background:#b00;opacity:0;pointer-events:none;transition:opacity .25s}
+.g-btn{padding:8px 16px;border:2px solid #f5b301;border-radius:6px;background:#111a2e;color:#fff;font-weight:700}
+#vitals{left:calc(10px + env(safe-area-inset-left,0px));top:auto;transform:none;bottom:calc(10px + env(safe-area-inset-bottom,0px));width:min(260px,44vw)}
+@media (pointer:coarse){#vitals{bottom:calc(175px + env(safe-area-inset-bottom,0px));width:min(190px,40vw)}}
+.vr{display:flex;align-items:center;gap:4px;margin-top:4px}.vr em{width:26px;height:26px;flex:none;display:grid;place-items:center;font-style:normal;background:#17131a;border:2px solid;border-radius:50%;color:#fff}
+.vr .vb{flex:1;margin:0;height:18px;border:2px solid #17131a;border-radius:9px;box-shadow:0 2px 5px #0008}.vb i{transition:width .2s}
+@media (pointer:fine){#vitals{bottom:70px}}
+#loading{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:50;display:none;padding:10px 18px;border-radius:20px;background:#0a2d5cee;color:#fff;font-weight:700;white-space:nowrap;pointer-events:none}
+</style>
+</head>
+<body>
+  <canvas id="webgl-canvas"></canvas>
+
+  <!-- WebGL / CDN Error Fallback -->
+  <div id="error-overlay">
+    <div class="glass" style="max-width:460px; padding:28px;">
+      <h2 style="margin-top:0; color:#f87171;">ไม่สามารถเปิดระบบ 3D (WebGL) ได้</h2>
+      <p id="error-msg" style="color:#cbd5e1; font-size:14px; line-height:1.6;">
+        อุปกรณ์หรือเบราว์เซอร์ของคุณอาจไม่รองรับ WebGL หรือไม่สามารถโหลดไลบรารี 3D ได้ กรุณาใช้ Google Chrome เวอร์ชันล่าสุดและเปิดใช้งาน Hardware Acceleration
+      </p>
+    </div>
+  </div>
+
+  <!-- 1. START SCREEN -->
+  <section id="screen-start" class="screen active">
+    <div class="glass start-card">
+      <div>
+        <span class="badge">Phase 1 • 3D Playable Prototype</span>
+        <h1 class="start-title">FANGWIT ROLEPLAY</h1>
+        <p class="start-sub">โรงเรียนฝางวิทยายน จังหวัดขอนแก่น — Open World 3D</p>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="player-name-input">ชื่อตัวละคร (Player Name)</label>
+        <input id="player-name-input" class="input" type="text" maxlength="20" placeholder="เช่น ต้นกล้า ม.5/1" value="นักเรียนฝางวิทย์" />
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">ระดับกราฟิก (Graphics Preset)</span>
+        <div class="preset-row" id="start-presets">
+          <button type="button" class="preset-btn active" data-preset="low">Low (ลื่นสุด)</button>
+          <button type="button" class="preset-btn" data-preset="medium">Medium</button>
+          <button type="button" class="preset-btn" data-preset="high">High</button>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <button id="btn-to-creator" class="btn btn-primary" style="width:100%; padding:13px;">
+          สร้าง / ปรับแต่งตัวละคร 3D
+        </button>
+        <button id="btn-quick-enter" class="btn btn-accent" style="width:100%; padding:13px; display:none;">
+          เข้าโรงเรียนด้วยตัวละครที่บันทึกไว้
+        </button>
+      </div>
+
+      <div class="info-note">
+        <strong>สถานะ Prototype (Phase 1):</strong> เวอร์ชันนี้เน้นการเดินสำรวจแผนที่โรงเรียนฝางวิทยายน 3D, การสร้างตัวละคร, กล้อง 1st/3rd Person และระบบ Collision บน Chromebook / มือถือ<br>
+        <em>ระบบ Multiplayer (Supabase/WebSocket) และ Proximity Voice (WebRTC) จะพัฒนาใน Phase 2–3</em>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. CHARACTER CREATOR -->
+  <section id="screen-creator" class="screen">
+    <div id="view-bar"><button type="button" data-view="head" title="ดูหัว" aria-label="ดูหัว"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-6 8-6s8 2 8 6"/></svg></button><button type="button" data-view="body" title="ดูลำตัว" aria-label="ดูลำตัว"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3c-1 3-7 3-8 0z"/></svg></button><button type="button" data-view="legs" title="ดูขา" aria-label="ดูขา"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l2 18h-5l-2-12-2 12H5z"/></svg></button><button type="button" data-view="feet" title="ดูเท้า" aria-label="ดูเท้า"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h6l3 5 8 2c1 .5 1 2 1 4H3z M3 16h18"/></svg></button><button type="button" data-view="full" title="ดูทั้งตัว" aria-label="ดูทั้งตัว" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2"/><path d="M3 9l9-1 9 1 M12 8v7 M8 21l4-6 4 6"/></svg></button></div>
+    <div class="glass creator-hint">ลากซ้ายขวาเพื่อหมุน ลากขึ้นลงเพื่อดูมุมก้ม/เงย</div>
+
+    <div class="glass creator-panel">
+      <div class="creator-header">
+        <h2>ร้านเสื้อผ้า</h2>
+        <button id="btn-creator-back" class="btn btn-secondary btn-sm">กลับ</button>
+      </div>
+
+      <div class="creator-tabs" id="creator-tabs">
+<button type="button" class="g-btn" data-g="m">ชาย</button>
+<button type="button" class="g-btn" data-g="f">หญิง</button>
+<button class="tab-btn" data-tab="head">หัว</button>
+<button class="tab-btn" data-tab="face">ใบหน้า</button>
+<button class="tab-btn" data-tab="hair">ผม</button>
+<button class="tab-btn" data-tab="shirt">เสื้อ</button>
+<button class="tab-btn" data-tab="armL">แขนซ้าย</button>
+<button class="tab-btn" data-tab="armR">แขนขวา</button>
+<button class="tab-btn" data-tab="hands">มือ</button>
+<button class="tab-btn" data-tab="pants">กางเกง</button>
+<button class="tab-btn" data-tab="shoes">รองเท้า</button>
+<button class="tab-btn" data-tab="gear">อุปกรณ์</button>
+      </div>
+
+      <div class="creator-body" id="creator-body"></div>
+
+      <div class="creator-footer">
+        <button id="btn-random-char" class="btn btn-secondary">สุ่ม</button>
+        <button id="btn-save-enter" class="btn btn-primary" style="flex:1;">เข้าเกม</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. IN-GAME HUD -->
+  <section id="screen-game" class="screen"><div id="vitals"><div class="vr"><em style="border-color:#e0245e">❤</em><div class="vb"><i id="hp-fill" style="background:#e0245e"></i><span><b id="hp-num">0/100</b></span></div></div><div class="vr"><em style="border-color:#2196d8">🛡</em><div class="vb"><i id="ar-fill" style="background:#2196d8"></i><span><b id="ar-num">0/100</b></span></div></div><div class="vr"><em style="border-color:#d9a400">⚡</em><div class="vb"><i id="st-fill" style="background:#d9a400"></i><span><b id="st-num">0/100</b></span></div></div></div><div id="hurt"></div>
+    <div class="hud-top">
+      <div class="hud-left hud-hideable">
+        <div class="glass zone-pill">
+          <span style="width:8px; height:8px; border-radius:50%; background:#10b981; flex-shrink:0;"></span>
+          <span id="zone-label">หน้าโรงเรียน • ถนนมะลิวัลย์</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="glass player-card hud-hideable">
+          <div>
+            <div id="hud-player-name" style="font-weight:700; font-size:14px;">นักเรียนฝางวิทย์</div>
+            <div style="font-size:11px; color:var(--muted);">
+              <span id="hud-cam-mode">Third Person</span> • <span id="hud-fps">-- FPS</span>
+            </div>
+          </div>
+          <span class="badge">Local Phase 1</span>
+        </div>
+        <div class="hud-actions">
+          <button id="btn-toggle-cam" class="btn btn-secondary btn-sm hud-hideable" title="สลับมุมมอง (V)">สลับกล้อง (V)</button>
+          <button id="btn-toggle-hud" class="btn btn-secondary btn-sm" title="ซ่อน/แสดง HUD (H)">ซ่อน HUD</button>
+          <button id="btn-open-settings" class="btn btn-primary btn-sm" title="ตั้งค่า (Esc)">เมนู</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-bottom hud-hideable">
+      <div class="glass keybinds-bar" id="desktop-hints">
+        <span><kbd>WASD</kbd> เดิน</span>
+        <span><kbd>Shift</kbd> วิ่ง</span>
+        <span><kbd>Space</kbd> กระโดด</span>
+        <span><kbd>C</kbd> หมอบ</span>
+        <span><kbd>ลากเมาส์ / คลิก</kbd> หมุนกล้อง</span>
+        <span><kbd>ล้อเมาส์</kbd> ซูม</span>
+        <span><kbd>V</kbd> สลับมุมมอง</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Mobile Controls -->
+  <div id="mobile-controls">
+    <div class="joystick-zone" id="joystick-zone">
+      <div class="joystick-knob" id="joystick-knob"></div>
+    </div>
+    <div class="touch-look-zone" id="touch-look-zone"></div>
+    <div class="mobile-btns">
+      <button class="m-btn" id="m-btn-punch">ต่อย</button>
+      <button class="m-btn" id="m-btn-run">วิ่ง</button>
+      <button class="m-btn" id="m-btn-jump">กระโดด</button>
+      <button class="m-btn" id="m-btn-crouch">หมอบ</button>
+      <button class="m-btn" id="m-btn-cam">กล้อง</button>
+    </div>
+  </div>
+
+  <!-- Settings / Pause Modal -->
+  <div id="modal-settings">
+    <div class="glass modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">เมนู & ตั้งค่า</h3>
+        <button id="btn-close-settings" class="btn btn-secondary btn-sm">ปิด</button>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">ระดับกราฟิก</span>
+        <div class="preset-row" id="ingame-presets">
+          <button type="button" class="preset-btn" data-preset="low">Low</button>
+          <button type="button" class="preset-btn" data-preset="medium">Medium</button>
+          <button type="button" class="preset-btn" data-preset="high">High</button>
+        </div>
+      </div>
+
+      <div class="modal-row">
+        <span style="font-size:14px;">ความไวการหมุนกล้อง</span>
+        <input id="sens-slider" type="range" min="0.4" max="2.5" step="0.1" value="1.0" style="width:150px;" />
+      </div>
+
+      <div class="modal-row">
+        <span style="font-size:14px;">แสดงปุ่มควบคุมบนหน้าจอ (มือถือ)</span>
+        <button id="btn-toggle-touch" class="btn btn-secondary btn-sm">ปิดอยู่</button>
+      </div>
+
+      <hr style="border:none; border-top:1px solid var(--border); margin:4px 0;">
+
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button id="btn-goto-creator" class="btn btn-secondary">กลับไปแต่งตัวละคร</button>
+        <button id="btn-goto-start" class="btn btn-secondary">กลับหน้าหลัก</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    // ==================== 0. WEBGL & LIBRARY CHECK ====================
+    const errorOverlay = document.getElementById('error-overlay');
+    const errorMsg = document.getElementById('error-msg');
+    function showFatalError(msg) {
+      errorMsg.textContent = msg;
+      errorOverlay.classList.add('active');
+    }
+
+    if (typeof THREE === 'undefined') {
+      showFatalError('ไม่สามารถโหลด Three.js จาก CDN ได้ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วรีเฟรชหน้าเว็บ');
+      return;
+    }
+
+    const canvas = document.getElementById('webgl-canvas');
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    } catch (e) {
+      showFatalError('เบราว์เซอร์ไม่รองรับ WebGL กรุณาเปิด Hardware Acceleration หรืออัปเดต Chrome');
+      return;
+    }
+
+    // ==================== 1. STATE & STORAGE ====================
+    const STORAGE_KEY = 'fangwit_rp_char_v1';
+    const DEFAULT_CHAR = {
+      name: 'นักเรียนฝางวิทย์',
+      gender: 'male',
+      hairStyle: 0,
+      hairColor: '#1e1b18',
+      shirtStyle: 0,
+      shirtColor: '#f8fafc',
+      pantsStyle: 0,
+      pantsColor: '#b48a5a',
+      shoesStyle: 0,
+      shoesColor: '#111827'
+    };
+
+    let charConfig = { ...DEFAULT_CHAR };
+    let hasSavedChar = false;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        charConfig = { ...DEFAULT_CHAR, ...JSON.parse(raw) };
+        hasSavedChar = true;
+      }
+    } catch (_) {}
+
+    const CATALOG = {
+      hairStyles: ['ทรงนักเรียน/รองทรง', 'ผมสั้นซอย', 'ผมยาวตรง', 'มัดหางม้า', 'ผมบ๊อบ', 'อันเดอร์คัต'],
+      hairColors: ['#1e1b18', '#3b2f2f', '#5c3a21', '#8d5524', '#c68642', '#1e3a8a', '#7f1d1d', '#d97706'],
+      shirtStyles: ['ชุดนักเรียนขาว', 'เสื้อพละโรงเรียน', 'เสื้อช็อป/กิจกรรม', 'เสื้อยืดลำลอง', 'เสื้อฮู้ด', 'เสื้อเชิ้ต'],
+      shirtColors: ['#f8fafc', '#2563eb', '#1e293b', '#dc2626', '#16a34a', '#7c3aed', '#f59e0b', '#ec4899'],
+      pantsStyles: ['กางเกงนักเรียน', 'กระโปรงนักเรียน', 'กางเกงวอร์ม', 'กางเกงยีนส์', 'กางเกงขาสั้น', 'กางเกงสแล็ค'],
+      pantsColors: ['#b48a5a', '#111827', '#1e3a8a', '#334155', '#475569', '#78350f'],
+      shoesStyles: ['รองเท้านักเรียนหนัง', 'ผ้าใบนักเรียนขาว', 'ผ้าใบกีฬา', 'รองเท้าแตะลำลอง', 'รองเท้าบูท'],
+      shoesColors: ['#111827', '#f8fafc', '#2563eb', '#dc2626', '#78350f']
+    };
+
+    const APP = {
+      mode: 'start', // 'start' | 'creator' | 'game'
+      preset: 'low',
+      camMode: 'third', // 'third' | 'first'
+      camYaw: 0, // facing into school (north, -Z)
+      camPitch: 0.22,
+      camDist: 3.4,
+      sensitivity: 1.0,
+      isTouch: ('ontouchstart' in window) || navigator.maxTouchPoints > 0,
+      showTouchControls: false,
+      hudHidden: false,
+      paused: false
+    };
+    APP.showTouchControls = APP.isTouch;
+
+    // ==================== 2. THREE.JS SCENE SETUP ====================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb);
+    scene.fog = new THREE.Fog(0x9bd7f5, 80, 230);
+
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.15, 320);
+
+    const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x8a8270, 0.72);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+    sunLight.position.set(60, 95, 55);
+    sunLight.castShadow = true;
+    sunLight.shadow.camera.left = -110;
+    sunLight.shadow.camera.right = 110;
+    sunLight.shadow.camera.top = 110;
+    sunLight.shadow.camera.bottom = -110;
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 260;
+    scene.add(sunLight);
+
+    function applyGraphicsPreset(preset) {
+      APP.preset = preset;
+      const dpr = window.devicePixelRatio || 1;
+      if (preset === 'low') {
+        renderer.setPixelRatio(Math.min(dpr, 1.0));
+        renderer.shadowMap.enabled = false;
+        scene.fog.near = 65; scene.fog.far = 175;
+      } else if (preset === 'medium') {
+        renderer.setPixelRatio(Math.min(dpr, 1.35));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.BasicShadowMap;
+        sunLight.shadow.mapSize.set(1024, 1024);
+        scene.fog.near = 85; scene.fog.far = 220;
+      } else {
+        renderer.setPixelRatio(Math.min(dpr, 2.0));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        sunLight.shadow.mapSize.set(2048, 2048);
+        scene.fog.near = 100; scene.fog.far = 260;
+      }
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      document.querySelectorAll('.preset-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.preset === preset);
+      });
+    }
+    applyGraphicsPreset('low');
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+    });
+
+    // ==================== 3. TEXTURE & SIGN HELPERS ====================
+    function makeTextTexture(lines, bgColor, textColor, w = 512, h = 160, borderColor = null) {
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = bgColor;
+      ctx.fillRect(0, 0, w, h);
+      if (borderColor) {
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = 10;
+        ctx.strokeRect(5, 5, w - 10, h - 10);
+      }
+      ctx.fillStyle = textColor;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      lines.forEach((line, idx) => {
+        ctx.font = line.font || 'bold 36px sans-serif';
+        const y = (h / (lines.length + 1)) * (idx + 1);
+        ctx.fillText(line.text, w / 2, y);
+      });
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    // ==================== 4. SCHOOL MAP & COLLISION ====================
+    var B3 = { cx: 0, cz: 0, solids: [], floors: [] };
+    const colliders = []; // {minX, maxX, minZ, maxZ, maxY}
+    const zones = []; // {name, x, z, r}
+
+    function addCollider(x, z, w, d, maxY = 12) {
+      colliders.push({
+        minX: x - w / 2, maxX: x + w / 2,
+        minZ: z - d / 2, maxZ: z + d / 2,
+        maxY
+      });
+    }
+
+    function addLabelSign(text, x, y, z, rotY = 0, w = 7.5, h = 1.8) {
+      const tex = makeTextTexture(
+        [{ text, font: 'bold 34px "Noto Sans Thai", sans-serif' }],
+        'rgba(15, 23, 42, 0.9)', '#fbbf24', 512, 128, '#2563eb'
+      );
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })
+      );
+      mesh.position.set(x, y, z);
+      mesh.rotation.y = rotY;
+      scene.add(mesh);
+    }
+
+    function buildSchoolWorld() {
+      // Ground grass
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(260, 220),
+        new THREE.MeshLambertMaterial({ color: 0x6f9a4a })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // Maliwan Road (ถนนมะลิวัลย์) along Z = +77
+      const roadMat = new THREE.MeshLambertMaterial({ color: 0x3f434a });
+      const maliwanRoad = new THREE.Mesh(new THREE.PlaneGeometry(240, 14), roadMat);
+      maliwanRoad.rotation.x = -Math.PI / 2;
+      maliwanRoad.position.set(0, 0.02, 77);
+      maliwanRoad.receiveShadow = true;
+      scene.add(maliwanRoad);
+
+      // Road dashed yellow center line
+      const dashMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+      for (let x = -110; x <= 110; x += 10) {
+        const dash = new THREE.Mesh(new THREE.PlaneGeometry(5, 0.28), dashMat);
+        dash.rotation.x = -Math.PI / 2;
+        dash.position.set(x, 0.03, 77);
+        scene.add(dash);
+      }
+
+      // Red-white curb along school front (Z = 69.5)
+      for (let x = -96; x < 96; x += 3) {
+        if (x >= 17 && x <= 27) continue; // Gate 1 opening
+        const isRed = Math.floor((x + 96) / 3) % 2 === 0;
+        const curb = new THREE.Mesh(
+          new THREE.BoxGeometry(3, 0.25, 0.9),
+          new THREE.MeshLambertMaterial({ color: isRed ? 0xdc2626 : 0xf8fafc })
+        );
+        curb.position.set(x + 1.5, 0.12, 69.5);
+        scene.add(curb);
+      }
+
+      // Internal Campus Roads (Gray asphalt paths matching school_map.jpg)
+      const asphalt = (() => {
+        const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+        g.fillStyle = '#4a4d52'; g.fillRect(0, 0, 128, 128);
+        for (let i = 0; i < 2200; i++) { const v = 45 + Math.random() * 75 | 0; g.fillStyle = `rgb(${v},${v},${v+4})`; g.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); }
+        return c;
+      })();
+      function flat(x, z, w, d, y, mat) {
+        const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
+        p.rotation.x = -Math.PI / 2; p.position.set(x, y, z); p.receiveShadow = true; scene.add(p);
+      }
+      // sidewalks sit below every road, so junctions stay open
+      function addPath(x, z, w, d, color) {
+        const paved = color === 0xcbd5e1, t = new THREE.CanvasTexture(asphalt);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / 5, d / 5);
+        flat(x, z, w + 2.6, d + 2.6, 0.012, new THREE.MeshLambertMaterial({ color: 0xc9bfae }));
+        flat(x, z, w + 0.4, d + 0.4, 0.018, new THREE.MeshLambertMaterial({ color: 0xe7e5e4 }));
+        flat(x, z, w, d, paved ? 0.028 : 0.025, new THREE.MeshLambertMaterial(paved ? { color } : { map: t }));
+      }
+
+      // Main entrance road from Gate 1 (X=22, Z=68) going north
+      addPath(22, 34, 8, 68, 0x64748b);
+      // Horizontal central avenue (Z=34)
+      addPath(-10, 34, 145, 7, 0x64748b);
+      // North avenue behind Bldg 1 & 2 (Z=-22)
+      addPath(-18, -22, 130, 6, 0x64748b);
+      // Left road to Gate 2 & Teacher Houses (X=-48)
+      addPath(-48, -12, 6, 94, 0x64748b);
+      // Back-left diagonal/outer road for Teacher Houses A1-A8
+      addPath(-68, -42, 48, 5, 0x64748b);
+      // Flagpole Assembly Courtyard (ลานหน้าเสาธง)
+      addPath(62, 42, 28, 22, 0xcbd5e1);
+
+      // ==================== FRONT GATE & SIGN (FROM STREET VIEW) ====================
+      // Blue-and-white perimeter fence along Z = 68
+      function addFenceSegment(x1, x2, z) {
+        const len = Math.abs(x2 - x1);
+        const cx = (x1 + x2) / 2;
+        const baseWall = new THREE.Mesh(
+          new THREE.BoxGeometry(len, 1.1, 0.45),
+          new THREE.MeshLambertMaterial({ color: 0xf1f5f9 })
+        );
+        baseWall.position.set(cx, 0.55, z);
+        scene.add(baseWall);
+
+        const rail = new THREE.Mesh(
+          new THREE.BoxGeometry(len, 0.18, 0.2),
+          new THREE.MeshLambertMaterial({ color: 0x1d4ed8 })
+        );
+        rail.position.set(cx, 2.0, z);
+        scene.add(rail);
+
+        for (let px = Math.min(x1, x2); px <= Math.max(x1, x2); px += 5) {
+          const pillar = new THREE.Mesh(
+            new THREE.BoxGeometry(0.55, 2.3, 0.55),
+            new THREE.MeshLambertMaterial({ color: 0x1d4ed8 })
+          );
+          pillar.position.set(px, 1.15, z);
+          scene.add(pillar);
+        }
+        addCollider(cx, z, len, 0.8, 3);
+      }
+      addFenceSegment(-95, 16.5, 68);
+      addFenceSegment(42, 95, 68);
+
+      // Main School Sign: "โรงเรียนฝางวิทยายน / FANGWITTAYAYON SCHOOL" (X=27.5..42, Z=68)
+      const signGroup = new THREE.Group();
+      signGroup.position.set(34.5, 0, 68);
+      const signBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(13.5, 3.0, 0.9),
+        new THREE.MeshLambertMaterial({ color: 0x0f172a })
+      );
+      signBoard.position.y = 1.8;
+      signGroup.add(signBoard);
+
+      const signTex = makeTextTexture([
+        { text: 'โรงเรียนฝางวิทยายน', font: 'bold 54px "Noto Sans Thai", sans-serif' },
+        { text: 'FANGWITTAYAYON SCHOOL', font: 'bold 26px sans-serif' }
+      ], '#0f172a', '#fbbf24', 768, 192, '#1d4ed8');
+      const signFront = new THREE.Mesh(
+        new THREE.PlaneGeometry(13.0, 2.7),
+        new THREE.MeshBasicMaterial({ map: signTex })
+      );
+      signFront.position.set(0, 1.8, 0.46);
+      signGroup.add(signFront);
+
+      // Blue Pillars flanking the sign
+      [-7.1, 7.1].forEach(px => {
+        const pil = new THREE.Mesh(
+          new THREE.BoxGeometry(1.1, 4.0, 1.1),
+          new THREE.MeshLambertMaterial({ color: 0x1d4ed8 })
+        );
+        pil.position.set(px, 2.0, 0);
+        signGroup.add(pil);
+      });
+
+      // Traditional Thai-style red/orange roof canopy behind/above the sign
+      const canopy = new THREE.Mesh(
+        new THREE.ConeGeometry(5.5, 1.8, 4),
+        new THREE.MeshLambertMaterial({ color: 0xb91c1c })
+      );
+      canopy.rotation.y = Math.PI / 4;
+      canopy.scale.set(1.8, 1, 0.7);
+      canopy.position.set(0, 4.4, -0.5);
+      signGroup.add(canopy);
+
+      scene.add(signGroup);
+      addCollider(34.5, 68, 15, 1.5, 5);
+
+      // Gate 1 (ประตู 1) open sliding gate
+      const gateFrame = new THREE.Mesh(
+        new THREE.BoxGeometry(0.4, 2.2, 4.5),
+        new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
+      );
+      gateFrame.position.set(16.8, 1.1, 65.5);
+      scene.add(gateFrame);
+      addLabelSign('ประตู 1 (ทางเข้าหลัก)', 22, 4.3, 68, 0, 6.5, 1.4);
+
+      // Covered Walkway inside Gate 1
+      const walkwayRoof = new THREE.Mesh(
+        new THREE.BoxGeometry(3.2, 0.2, 22),
+        new THREE.MeshLambertMaterial({ color: 0x1e40af })
+      );
+      walkwayRoof.position.set(17.5, 3.1, 56);
+      scene.add(walkwayRoof);
+
+      // ==================== HELPER TO BUILD BUILDINGS ====================
+// ---- architecture ----
+      const lam = (c, map) => new THREE.MeshLambertMaterial({ color: c, map: map || null });
+      function box(parent, w, h, d, mat, x, y, z) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m;
+      }
+      function facade(color, bays, floors, door) {
+        const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+        const g = c.getContext('2d'), fh = 256 / floors, bw = 512 / bays;
+        g.fillStyle = '#' + new THREE.Color(color).getHexString(); g.fillRect(0, 0, 512, 256);
+        for (let f = 0; f < floors; f++) for (let i = 0; i < bays; i++) {
+          const x = i * bw + bw * 0.18, y = f * fh + fh * 0.22, isDoor = door && f === floors - 1 && i === Math.floor(bays / 2);
+          const w = bw * 0.64, h = isDoor ? fh * 0.78 : fh * 0.5;
+          g.fillStyle = '#f8fafc'; g.fillRect(x - 3, y - 3, w + 6, h + 6);
+          g.fillStyle = isDoor ? '#6b4226' : '#35566e'; g.fillRect(x, y, w, h);
+          g.fillStyle = '#cbd5e1'; g.fillRect(x + w / 2 - 1, y, 2, h);
+        }
+        g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 244, 512, 12);
+        return new THREE.CanvasTexture(c);
+      }
+      function roofMesh(w, d, h, color, gable) {
+        const a = w / 2 + 0.7, b = d / 2 + 0.7, r = gable ? a : Math.max(0, a - b);
+        const A = [-a,0,b], B = [a,0,b], C = [a,0,-b], D = [-a,0,-b], E = [-r,h,0], F = [r,h,0];
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute([A,B,F, A,F,E, C,D,E, C,E,F, B,C,F, D,A,E].flat(), 3));
+        g.computeVertexNormals();
+        const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
+        m.castShadow = true; return m;
+      }
+      // อาคาร ๓ — local x: ซ้าย→ขวา (มองจากสนาม), local z: +ด้านหน้า
+      function building3(cx,cz){
+        const g=new THREE.Group(); g.name='Building_03'; g.position.set(cx,0,cz); g.rotation.y=Math.PI/2; scene.add(g);
+        const H=3.4, F=4.5, B=-4.5, R=2, E=20;   // floor height, front, back, room front wall, half length
+        const M=c=>new THREE.MeshLambertMaterial({color:c}), cream=M(0xf1ecd8), blue=M(0x9fc3e6), floor=M(0xc9c4b8), wood=M(0xa8432a), rail=M(0x6f7c88);
+        const glass=new THREE.MeshLambertMaterial({color:0x6fa8c8,transparent:true,opacity:0.45});
+        const groups=[1,2,3].map(n=>{const f=new THREE.Group();f.name='Floor_0'+n;g.add(f);return f;});
+        const solids=B3.solids, floors=B3.floors; B3.cx=cx; B3.cz=cz;
+        const mesh=(p,m,x1,x2,y1,y2,z1,z2,name)=>{const o=box(p,x2-x1,y2-y1,z2-z1,m,(x1+x2)/2,(y1+y2)/2,(z1+z2)/2);if(name)o.name=name;return o;};
+        const wall=(p,m,x1,x2,y1,y2,z1,z2,name)=>{mesh(p,m,x1,x2,y1,y2,z1,z2,name);solids.push({x1,x2,y1,y2,z1,z2});};
+        const slab=(p,x1,x2,z1,z2,y)=>{mesh(p,floor,x1,x2,y-0.15,y+0.02,z1,z2);floors.push({x1,x2,z1,z2,y:()=>y});solids.push({x1,x2,z1,z2,y1:y-0.15,y2:y,cam:true});};
+        const wells=[-14,10];
+        let rooms=0, doors=0;
+        // room front wall with open doorways; door leaves are swung into the room
+        const front=(p,y,x1,x2,holes,name)=>{let x=x1;
+          for(const h of holes){wall(p,cream,x,h-0.6,y,y+H-0.15,R-0.1,R+0.1);
+            mesh(p,cream,h-0.6,h+0.6,y+2.3,y+H-0.15,R-0.1,R+0.1);
+            mesh(p,wood,h-0.64,h-0.56,y,y+2.3,R-1.1,R-0.1,'Door_'+(++doors));x=h+0.6;}
+          wall(p,cream,x,x2,y,y+H-0.15,R-0.1,R+0.1);
+          if(holes.length>1) mesh(p,glass,holes[0]+0.9,holes[1]-0.9,y+1,y+2.2,R-0.13,R+0.13,'Window');
+          p.children[p.children.length-1].userData.room=name;};
+        const room=(p,y,x1,x2,two,kind='Classroom')=>{const w=x2-x1;
+          front(p,y,x1,x2,two?[x1+Math.min(1,w/4),x2-Math.min(1,w/4)]:[(x1+x2)/2],kind+'_'+(++rooms));
+          wall(p,cream,x1-0.08,x1+0.08,y,y+H-0.15,B,R);wall(p,cream,x2-0.08,x2+0.08,y,y+H-0.15,B,R);
+          wall(p,cream,x1,x2,y,y+H-0.15,B,B+0.2);
+          mesh(p,glass,x1+0.5,x2-0.5,y+1,y+2.2,B-0.03,B+0.23,'Window');};
+        // floor 1: open underfloor both ends, 5 single rooms, 1 large room
+        floors.push({x1:-E,x2:E,z1:B,z2:F,y:()=>0}); mesh(groups[0],floor,-E,E,0,0.04,B,F,'Corridor_Front');
+        for(let i=0;i<5;i++) room(groups[0],0,-10+i*2.8,-7.2+i*2.8,false,'Room_F1');
+        room(groups[0],0,4,10,true,'BigRoom');
+        // floor 2: WC girls, 1 room, stair, 4 rooms, stair, 1 room, WC boys
+        const y2=H, y3=H*2;
+        for(const [y,p] of [[y2,groups[1]],[y3,groups[2]]]){
+          slab(p,-E,E,R,F,y); slab(p,-E,-14,B,R,y); slab(p,-10,10,B,R,y); slab(p,14,E,B,R,y);
+          mesh(p,blue,-E,E,y-0.45,y,F-0.05,F+0.2);
+          wall(p,cream,-E,E,y,y+0.9,F-0.15,F); mesh(p,rail,-E,E,y+1.05,y+1.12,F-0.12,F-0.04);
+          for(let i=0;i<4;i++) room(p,y,-10+i*5,-5+i*5,true);
+        }
+        room(groups[1],y2,-18,-14,true); room(groups[1],y2,14,18,true);
+        room(groups[1],y2,-20,-18,false,'Toilet_Female'); room(groups[1],y2,18,20,false,'Toilet_Male');
+        const sign=(t,x,y)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(t.length>5?3.6:1.4,0.5),new THREE.MeshBasicMaterial({map:makeTextTexture([t],'#9fc3e6','#14306b',512,100)}));o.position.set(x,y,R+0.12);g.add(o);return o;};
+        sign('หญิง',-19,y2+2.65); sign('ชาย',19,y2+2.65);
+        // floor 3: glass double doors (open) at both corridor ends, railed end decks
+        for(const x of [-14,14]){
+          wall(groups[2],cream,x-0.08,x+0.08,y3,y3+H-0.15,R,R+0.3); wall(groups[2],cream,x-0.08,x+0.08,y3,y3+H-0.15,F-0.45,F-0.15);
+          mesh(groups[2],cream,x-0.08,x+0.08,y3+2.3,y3+H-0.15,R,F,'GlassDoor_Frame');
+          for(const z of [R+0.32,F-0.51]) mesh(groups[2],glass,x-(x<0?0:0.9),x+(x<0?0.9:0),y3,y3+2.3,z,z+0.04,'Door_Glass');
+          const end=x<0?-E:E; wall(groups[2],cream,end-0.08,end+0.08,y3,y3+0.9,B,F);
+          wall(groups[2],cream,Math.min(x,end),Math.max(x,end),y3,y3+0.9,B,B+0.15);
+        }
+        // U stairs: flight A (left half) goes back and up, landing, flight B comes forward and up
+        wells.forEach((x,n)=>{const s=new THREE.Group();s.name=n?'Stair_Right':'Stair_Left';g.add(s);
+          const Z=-2.5, run=R-Z;
+          for(const y of [0,H]){
+            floors.push({x1:x,x2:x+2,z1:Z,z2:R,y:(lx,lz)=>y+(R-lz)/run*H/2},
+                        {x1:x+2,x2:x+4,z1:Z,z2:R,y:(lx,lz)=>y+H/2+(lz-Z)/run*H/2});
+            slab(s,x,x+4,B,Z,y+H/2);
+            for(let i=0;i<10;i++){const d=run/10, t=y+(i+1)*H/20;
+              mesh(s,floor,x,x+1.95,t-0.25,t,R-(i+1)*d,R-i*d);
+              mesh(s,floor,x+2.05,x+4,t+H/2-0.25,t+H/2,Z+i*d,Z+(i+1)*d);}
+          }
+          wall(s,rail,x+1.95,x+2.05,0,H*2+1,Z,R);
+          for(const k of [x,x+4]) wall(s,cream,k-0.08,k+0.08,0,H*3,B,R);
+          wall(s,cream,x,x+4,0,H*3,B,B+0.2);
+          wall(s,rail,x,x+2,H*2,H*2+1,R-0.1,R);
+          wall(s,rail,x+2,x+4,0,1.4,R-0.1,R);
+        });
+        // columns (instanced) and roof
+        const xs=[-20,-17,-14,-10,-5,0,5,10,14,17,20];
+        const col=new THREE.InstancedMesh(new THREE.BoxGeometry(0.35,H*3,0.35),blue,xs.length*2), o=new THREE.Object3D();
+        xs.forEach((x,i)=>[F-0.05,B+0.05].forEach((z,k)=>{o.position.set(x,H*1.5,z);o.updateMatrix();col.setMatrixAt(i*2+k,o.matrix);solids.push({x1:x-0.17,x2:x+0.17,z1:z-0.17,z2:z+0.17,y1:0,y2:H*3});}));
+        col.name='Columns'; g.add(col);
+        const y=H*3, a=E+1.2, c=F+1.2, r=E-3, t=y+2.8, P=[[-a,y,c],[a,y,c],[r,t,0],[-r,t,0],[a,y,-c],[-a,y,-c]];
+        mesh(g,cream,-E,E,y-0.15,y,B,F,'Ceiling');
+        const geo=new THREE.BufferGeometry();
+        geo.setAttribute('position',new THREE.Float32BufferAttribute([0,1,2,0,2,3,4,5,3,4,3,2,1,4,2,5,0,3].flatMap(i=>P[i]),3)); geo.computeVertexNormals();
+        const roof=new THREE.Mesh(geo,M(0x8fb4dc)); roof.name='Roof_Main'; g.add(roof);
+        sign('อาคาร ๓',0,H*2-0.2).position.z=F+0.22;
+        zones.push({name:'อาคาร 3',x:cx,z:cz,r:20});
+      }
+
+      function createBuilding({ name, x, z, w, h, d, wallColor, roofColor, floors = 1, enterable = false }) {
+        const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+        const trim = lam(0xf8fafc), accent = lam(roofColor), stone = lam(0xa8a29e);
+        const bays = Math.max(2, Math.round(w / 2.6));
+        const front = lam(0xffffff, facade(wallColor, bays, floors, true));
+        const side = lam(0xffffff, facade(wallColor, Math.max(2, Math.round(d / 3)), floors, false));
+        box(g, w + 0.5, 0.35, d + 0.5, stone, 0, 0.1, 0);
+        if (enterable) {
+          [[-w/2+0.25, 0, 0.5, d], [w/2-0.25, 0, 0.5, d], [0, -d/2+0.25, w, 0.5]].forEach(([px, pz, sw, sd]) => {
+            box(g, sw, h, sd, sw > sd ? front : side, px, h / 2, pz);
+            addCollider(x + px, z + pz, sw, sd, h);
+          });
+        } else {
+          box(g, w, h, d, [side, side, trim, trim, front, front], 0, h / 2, 0);
+          addCollider(x, z, w + 0.2, d + 0.2, h + 2);
+        }
+        // columns, balconies, canopy, steps
+        const cols = Math.max(2, Math.round(w / 4));
+        const deep = enterable ? 0.2 : (floors > 1 ? 1.2 : 0.9);
+        for (let i = 0; i <= cols; i++) {
+          const px = -w / 2 + 0.2 + i * (w - 0.4) / cols;
+          box(g, 0.3, h, 0.3, trim, px, h / 2, d / 2 + deep);
+          addCollider(x + px, z + d / 2 + deep, 0.3, 0.3, h);
+        }
+        for (let f = 1; f < floors; f++) {
+          const y = f * h / floors;
+          box(g, w, 0.18, 1.5, trim, 0, y, d / 2 + 0.7);
+          box(g, w, 0.1, 0.1, accent, 0, y + 0.95, d / 2 + 1.38);
+          box(g, w, 0.35, 0.08, accent, 0, y + 0.3, d / 2 + 1.38);
+        }
+        if (floors === 1 && !enterable) box(g, w * 0.9, 0.14, 1.6, accent, 0, h * 0.82, d / 2 + 0.7);
+        if (!enterable) box(g, 2.4, 0.16, 0.7, stone, 0, 0.08, d / 2 + 0.55);
+        // roof
+        box(g, w + 0.6, 0.3, d + 0.6, trim, 0, h, 0);
+        const thai = /หอประชุม|นาฏศิลป์|หลวงปู่|บริหาร/.test(name), house = /บ้านพัก|สวนเกษตร|คหกรรม/.test(name);
+        const rh = thai ? d * 0.34 : Math.min(2.6, d * 0.25);
+        const r = roofMesh(w, d, rh, roofColor, thai || house); r.position.y = h + 0.15; g.add(r);
+        if (thai) {
+          const r2 = roofMesh(w * 0.6, d * 0.65, rh * 0.8, roofColor, true); r2.position.y = h + rh * 0.55; g.add(r2);
+          [-1, 1].forEach(s => { const t = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.3, 6), lam(0xfbbf24)); t.position.set(s * (w * 0.3 + 0.7), h + rh * 1.35 + 0.5, 0); g.add(t); });
+        }
+        addLabelSign(name, x, h + rh + 1.6, z, 0, Math.min(9, Math.max(4.5, w * 0.55)), 1.2);
+        zones.push({ name, x, z, r: Math.max(w, d) * 0.8 + 4 });
+      }
+
+      // ==================== 19+ LOCATIONS FROM school_map.jpg ====================
+      // 17. ป้อมยาม (Guardhouse)
+      createBuilding({ name: '17. ป้อมยาม', x: 11, z: 63, w: 5.5, h: 3.2, d: 4.5, wallColor: 0xf8fafc, roofColor: 0x1d4ed8 });
+
+      // 16. ลานหลวงปู่ฝาง
+      createBuilding({ name: '16. ลานหลวงปู่ฝาง', x: 42, z: 56, w: 6, h: 3.5, d: 6, wallColor: 0xfef08a, roofColor: 0xd97706 });
+
+      // 15. ห้องสมุด
+      createBuilding({ name: '15. ห้องสมุด', x: 48, z: 45, w: 12, h: 5.5, d: 7, wallColor: 0xe0f2fe, roofColor: 0x0284c7, floors: 1 });
+
+      // 14. ห้องกิจการนักเรียน
+      createBuilding({ name: '14. ห้องกิจการนักเรียน', x: 37, z: 39, w: 7, h: 4.2, d: 6, wallColor: 0xfce7f3, roofColor: 0xdb2777 });
+
+      // 1. อาคาร 1 (3-story blue-white)
+      createBuilding({ name: '1. อาคาร 1', x: 40, z: 16, w: 26, h: 11, d: 9, wallColor: 0xf1f5f9, roofColor: 0x1d4ed8, floors: 3 });
+
+      // โดมม้าหินอ่อน (Covered Dome)
+      const domeRoof = new THREE.Mesh(
+        new THREE.CylinderGeometry(8, 8, 0.5, 16),
+        new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
+      );
+      domeRoof.position.set(25, 4.5, 4);
+      scene.add(domeRoof);
+      [[-5, -4], [5, -4], [-5, 4], [5, 4]].forEach(([dx, dz]) => {
+        const post = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.2, 0.2, 4.5, 8),
+          new THREE.MeshLambertMaterial({ color: 0x475569 })
+        );
+        post.position.set(25 + dx, 2.25, 4 + dz);
+        scene.add(post);
+      });
+      addLabelSign('โดมม้าหินอ่อน', 25, 6.2, 4, 0, 7, 1.5);
+      zones.push({ name: 'โดมม้าหินอ่อน', x: 25, z: 4, r: 9 });
+
+      // 2. อาคาร 2
+      createBuilding({ name: '2. อาคาร 2', x: 14, z: -12, w: 22, h: 8.5, d: 8.5, wallColor: 0xfef3c7, roofColor: 0x92400e, floors: 2 });
+
+      // 3. สำนักงานบริหารทั่วไป
+      createBuilding({ name: '3. สำนักงานบริหารทั่วไป', x: 5, z: 25, w: 9, h: 4.5, d: 7, wallColor: 0xfef2f2, roofColor: 0xdc2626 });
+
+      // 4. หอประชุมเฉลิมพระเกียรติ (Enterable!)
+      createBuilding({ name: '4. หอประชุมเฉลิมพระเกียรติ', x: -30, z: 21, w: 18, h: 7.5, d: 13, wallColor: 0xf8fafc, roofColor: 0x78350f, enterable: true });
+
+      // 5. อาคาร 3 (3-story blue-white)
+      building3(-45, 48);
+
+      // 6. โรงอาหาร (Enterable!)
+      createBuilding({ name: '6. โรงอาหาร', x: -32, z: -9, w: 16, h: 5.2, d: 11, wallColor: 0xf8fafc, roofColor: 0xef4444, enterable: true });
+
+      // 7. อาคารดนตรี
+      createBuilding({ name: '7. อาคารดนตรี', x: -46, z: 2, w: 9, h: 4.5, d: 7, wallColor: 0xf3e8ff, roofColor: 0x7c3aed });
+
+      // 8. อาคารคหกรรม
+      createBuilding({ name: '8. อาคารคหกรรม', x: -58, z: 12, w: 10, h: 4.5, d: 7, wallColor: 0xffedd5, roofColor: 0xea580c });
+
+      // 9. อาคารศิลปะ
+      createBuilding({ name: '9. อาคารศิลปะ', x: -68, z: 24, w: 12, h: 4.5, d: 7, wallColor: 0xd6d3d1, roofColor: 0x44403c });
+
+      // 10. อาคารนาฏศิลป์
+      createBuilding({ name: '10. อาคารนาฏศิลป์', x: -65, z: -4, w: 10, h: 4.8, d: 8, wallColor: 0xfef3c7, roofColor: 0xb45309 });
+
+      // 11. อาคารพลศึกษา
+      createBuilding({ name: '11. อาคารพลศึกษา', x: -75, z: -26, w: 14, h: 5, d: 7, wallColor: 0xf1f5f9, roofColor: 0xb91c1c });
+
+      // 12. ห้องสุขานักเรียน
+      createBuilding({ name: '12. ห้องสุขานักเรียน', x: -16, z: -32, w: 11, h: 3.8, d: 6, wallColor: 0xe0f2fe, roofColor: 0x0ea5e9 });
+
+      // 13. สวนเกษตร
+      createBuilding({ name: '13. สวนเกษตร', x: 35, z: -45, w: 10, h: 5.0, d: 8, wallColor: 0xfef3c7, roofColor: 0x991b1b });
+      // Crop rows in สวนเกษตร
+      for (let r = 0; r < 5; r++) {
+        const row = new THREE.Mesh(
+          new THREE.BoxGeometry(14, 0.45, 1.2),
+          new THREE.MeshLambertMaterial({ color: 0x15803d })
+        );
+        row.position.set(16, 0.22, -48 + r * 3);
+        scene.add(row);
+      }
+
+      // บ้านพักครู A1-A8 & บ้านพักนักการ A9
+      for (let i = 0; i < 8; i++) {
+        createBuilding({
+          name: `บ้านพักครู A${i + 1}`,
+          x: -85 + i * 7.5, z: -50,
+          w: 4.8, h: 3.4, d: 4.8,
+          wallColor: 0xf5f5f4, roofColor: 0x64748b
+        });
+      }
+      createBuilding({ name: 'บ้านพักนักการ A9', x: -85, z: -36, w: 5, h: 3.4, d: 5, wallColor: 0xf5f5f4, roofColor: 0x475569 });
+      addLabelSign('ประตู 2', -48, 3.8, -58, 0, 5, 1.3);
+
+      // โรงรถ (Parking Sheds)
+      createBuilding({ name: 'โรงรถนักเรียน', x: 76, z: 58, w: 22, h: 3.2, d: 5, wallColor: 0xe2e8f0, roofColor: 0x78350f, enterable: true });
+
+      // ==================== SPORTS FIELDS & FLAGPOLE ====================
+      // Football Field (สนามฟุตบอล) at X=-10, Z=48
+      const pitch = new THREE.Mesh(
+        new THREE.PlaneGeometry(34, 22),
+        new THREE.MeshLambertMaterial({ color: 0x22c55e })
+      );
+      pitch.rotation.x = -Math.PI / 2;
+      pitch.position.set(-10, 0.03, 48);
+      scene.add(pitch);
+      const pitchLine = new THREE.Mesh(
+        new THREE.RingGeometry(3.2, 3.5, 24),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+      );
+      pitchLine.rotation.x = -Math.PI / 2;
+      pitchLine.position.set(-10, 0.04, 48);
+      scene.add(pitchLine);
+      zones.push({ name: 'สนามฟุตบอล', x: -10, z: 48, r: 19 });
+
+      // Basketball Court (สนามบาสเกตบอล) at X=-14, Z=21
+      const bCourt = new THREE.Mesh(
+        new THREE.PlaneGeometry(16, 10),
+        new THREE.MeshLambertMaterial({ color: 0x1d4ed8 })
+      );
+      bCourt.rotation.x = -Math.PI / 2;
+      bCourt.position.set(-14, 0.03, 21);
+      scene.add(bCourt);
+      zones.push({ name: 'สนามบาสเกตบอล', x: -14, z: 21, r: 10 });
+
+      // Thai Flagpole (เสาธงชาติ) at X=62, Z=42
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.12, 0.18, 13, 8),
+        new THREE.MeshLambertMaterial({ color: 0xf8fafc })
+      );
+      pole.position.set(62, 6.5, 42);
+      scene.add(pole);
+      const flagTex = makeTextTexture([], '#dc2626', '#fff', 128, 84);
+      // Draw Thai flag stripes manually
+      const fc = flagTex.image.getContext('2d');
+      fc.fillStyle = '#dc2626'; fc.fillRect(0, 0, 128, 14);
+      fc.fillStyle = '#ffffff'; fc.fillRect(0, 14, 128, 14);
+      fc.fillStyle = '#1e3a8a'; fc.fillRect(0, 28, 128, 28);
+      fc.fillStyle = '#ffffff'; fc.fillRect(0, 56, 128, 14);
+      fc.fillStyle = '#dc2626'; fc.fillRect(0, 70, 128, 14);
+      flagTex.needsUpdate = true;
+      const flag = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.6, 1.7),
+        new THREE.MeshBasicMaterial({ map: flagTex, side: THREE.DoubleSide })
+      );
+      flag.position.set(63.3, 12.0, 42);
+      scene.add(flag);
+      zones.push({ name: 'ลานหน้าเสาธงชาติ', x: 62, z: 42, r: 15 });
+
+      // ==================== TREES, SHRUBS, LAMPS ====================
+      const trunkGeo = new THREE.CylinderGeometry(0.2, 0.35, 2.8, 7);
+      const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b4f36 });
+      const leafGeo = new THREE.IcosahedronGeometry(1.5, 1);
+      const leafMat = new THREE.MeshLambertMaterial({ color: 0x3f7d3a });
+      const treePositions = [
+        [-80, 64], [-65, 64], [-50, 64], [-35, 64], [-20, 64], [5, 64], [50, 64], [65, 64], [80, 64],
+        [-25, 41], [10, 41], [30, 29], [55, 28], [-55, 32], [-40, -27], [-10, -27], [30, -15], [5, -35]
+      ];
+      function instances(geo, color, list, y) {
+        const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color }), list.length), o = new THREE.Matrix4();
+        list.forEach(([x, z], i) => m.setMatrixAt(i, o.makeTranslation(x, y, z)));
+        m.castShadow = true; scene.add(m);
+      }
+      const lamps = [];
+      for (let z = 8; z <= 56; z += 16) lamps.push([16.3, z], [27.7, z]);
+      for (let x = -80; x <= 80; x += 20) lamps.push([x, 71]);
+      instances(new THREE.CylinderGeometry(0.08, 0.12, 4.6, 6), 0x374151, lamps, 2.3);
+      instances(new THREE.SphereGeometry(0.28, 8, 6), 0xfff3c4, lamps, 4.7);
+      lamps.forEach(([x, z]) => addCollider(x, z, 0.3, 0.3, 5));
+      const shrubs = [];
+      for (let x = -92; x <= 92; x += 2.2) if (x < 14 || x > 44) shrubs.push([x, 66.8]);
+      instances(new THREE.IcosahedronGeometry(0.6, 1), 0x4d8f3c, shrubs, 0.45);
+      treePositions.forEach(([tx, tz]) => {
+        const tree = new THREE.Group();
+        tree.position.set(tx, 0, tz);
+        const tr = new THREE.Mesh(trunkGeo, trunkMat);
+        tr.position.y = 1.2;
+        const lf = new THREE.Mesh(leafGeo, leafMat);
+        lf.position.y = 3.4;
+        tree.add(tr, lf);
+        [[0.9, 3.0, 0.4], [-0.8, 3.1, -0.3], [0, 4.4, 0]].forEach(([a, b, c]) => {
+          const l = lf.clone(); l.position.set(a, b, c); l.scale.setScalar(0.75); tree.add(l);
+        });
+        tr.castShadow = lf.castShadow = true;
+        addCollider(tx, tz, 0.6, 0.6, 3);
+        scene.add(tree);
+      });
+    }
+    buildSchoolWorld();
+
+    function buildCharacterMesh(cfg) {
+      const root = new THREE.Group();
+      const skinMat = new THREE.MeshLambertMaterial({ color: 0xf1c27d });
+      const hairMat = new THREE.MeshLambertMaterial({ color: cfg.hairColor });
+      const shirtMat = new THREE.MeshLambertMaterial({ color: cfg.shirtColor });
+      const pantsMat = new THREE.MeshLambertMaterial({ color: cfg.pantsColor });
+      const shoesMat = new THREE.MeshLambertMaterial({ color: cfg.shoesColor });
+
+      const isFemale = cfg.gender === 'female';
+      const torsoW = isFemale ? 0.44 : 0.52;
+
+      // Head Group (hidden in First Person)
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 1.56, 0);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.38, 0.36), skinMat);
+      headGroup.add(head);
+
+      // Eyes
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+      [-0.08, 0.08].forEach(ex => {
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.03), eyeMat);
+        eye.position.set(ex, 0.03, 0.18);
+        headGroup.add(eye);
+      });
+
+      // Hairstyles (6 distinct 3D shapes)
+      const hairGroup = new THREE.Group();
+      const topHair = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.14, 0.4), hairMat);
+      topHair.position.set(0, 0.18, -0.01);
+      hairGroup.add(topHair);
+
+      if (cfg.hairStyle === 1) { // Short layered
+        const back = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.25, 0.14), hairMat);
+        back.position.set(0, 0.05, -0.15);
+        hairGroup.add(back);
+      } else if (cfg.hairStyle === 2) { // Long straight
+        const longBack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.58, 0.14), hairMat);
+        longBack.position.set(0, -0.12, -0.16);
+        hairGroup.add(longBack);
+      } else if (cfg.hairStyle === 3) { // Ponytail
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.42, 0.16), hairMat);
+        tail.position.set(0, -0.02, -0.24);
+        tail.rotation.x = 0.25;
+        hairGroup.add(tail);
+      } else if (cfg.hairStyle === 4) { // Bob
+        const bobL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 0.34), hairMat);
+        bobL.position.set(-0.2, 0.0, -0.02);
+        const bobR = bobL.clone(); bobR.position.x = 0.2;
+        hairGroup.add(bobL, bobR);
+      } else if (cfg.hairStyle === 5) { // Spiky / Undercut
+        const spike = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.32), hairMat);
+        spike.position.set(0, 0.28, 0.04);
+        hairGroup.add(spike);
+      }
+      headGroup.add(hairGroup);
+      root.add(headGroup);
+
+      // Torso
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(torsoW, 0.58, 0.28), shirtMat);
+      torso.position.set(0, 1.08, 0);
+      torso.castShadow = true;
+      root.add(torso);
+
+      // Thai Uniform tie/collar detail if style 0
+      if (cfg.shirtStyle === 0) {
+        const collar = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.3), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+        collar.position.set(0, 1.35, 0);
+        root.add(collar);
+      }
+
+      // Arms
+      const armGeo = new THREE.BoxGeometry(0.16, 0.54, 0.16);
+      const leftArm = new THREE.Group();
+      leftArm.position.set(-(torsoW / 2 + 0.1), 1.32, 0);
+      const leftArmMesh = new THREE.Mesh(armGeo, cfg.shirtStyle === 4 ? shirtMat : skinMat);
+      leftArmMesh.position.y = -0.24;
+      leftArm.add(leftArmMesh);
+      const leftSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.18), shirtMat);
+      leftSleeve.position.y = -0.08;
+      leftArm.add(leftSleeve);
+      root.add(leftArm);
+
+      const rightArm = leftArm.clone();
+      rightArm.position.x = torsoW / 2 + 0.1;
+      root.add(rightArm);
+
+      // Skirt (if pantsStyle === 1)
+      if (cfg.pantsStyle === 1) {
+        const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.42, 8), pantsMat);
+        skirt.position.set(0, 0.62, 0);
+        root.add(skirt);
+      }
+
+      // Legs & Shoes
+      const legGeo = new THREE.BoxGeometry(0.2, 0.58, 0.2);
+      const shoeGeo = new THREE.BoxGeometry(0.22, 0.12, 0.28);
+
+      const leftLeg = new THREE.Group();
+      leftLeg.position.set(-0.13, 0.76, 0);
+      const leftLegMesh = new THREE.Mesh(legGeo, cfg.pantsStyle === 1 ? skinMat : pantsMat);
+      leftLegMesh.position.y = -0.3;
+      const leftShoe = new THREE.Mesh(shoeGeo, shoesMat);
+      leftShoe.position.set(0, -0.64, 0.04);
+      leftLeg.add(leftLegMesh, leftShoe);
+      root.add(leftLeg);
+
+      const rightLeg = leftLeg.clone();
+      rightLeg.position.x = 0.13;
+      root.add(rightLeg);
+
+      root.userData = { headGroup, leftArm, rightArm, leftLeg, rightLeg };
+      return root;
+    }
+
+// ==================== 5. MODULAR CHARACTER ====================
+    const SLOTS = { head:'หัว', face:'ใบหน้า', hair:'ผม', shirt:'เสื้อ/ลำตัว', armL:'แขนซ้าย', armR:'แขนขวา', hands:'มือ', pants:'กางเกง', shoes:'รองเท้า', gear:'อุปกรณ์' };
+    const MODELS = { dwwdd:'DWWDD', nato:'NATO 01', none:'ไม่ใส่' };
+    const DEF_PARTS = { head:'dwwdd', face:'none', hair:'dwwdd', shirt:'dwwdd', armL:'dwwdd', armR:'dwwdd', hands:'dwwdd', pants:'dwwdd', shoes:'dwwdd', gear:'dwwdd' };
+    charConfig.parts = { ...DEF_PARTS, ...(charConfig.parts || {}) };
+    charConfig.tints = { ...(charConfig.tints || {}) };
+    let DATA = null, CLIPS = null;
+    const texCache = {};
+    const HAIR_SHIFT = 0.01;
+    async function loadTune() {
+      let t = await fetch('assets/tune.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
+      
+      if (t) Object.assign(TUNE, t);
+    }
+    // ค่าปรับชิ้นส่วน (อ่านจาก assets/tune.json)
+    // items: 'slot:model' , pairs: 'หัว|slot:model' , hidden: ['slot:model']
+    // x + ขวาจอ, y + สูง, z + หน้า (ซม.) ; s ขนาด % ; rx + เงย, ry + หันขวา, rz + เอียงขวา (องศา)
+    const TUNE = { items: {}, pairs: {}, hidden: [] };
+    const PIVOT = { head: [0, 0.05, 0.75], hair: [0, 0.05, 0.75], shirt: [0, 0, 0.3], skin: [0, 0, 0.3], pants: [0, 0, -0.4], costume: [0, 0, 0] };
+    function tuneMatrix(slot, key, head) {
+      const a = TUNE.items[key] || {}, b = (slot !== 'head' && TUNE.pairs[head + '|' + key]) || {};
+      const v = k => (a[k] || 0) + (b[k] || 0), R = Math.PI / 180, p = PIVOT[slot] || [0, 0, 0], k = 1 + v('s') / 100;
+      const rot = new THREE.Matrix4().makeRotationZ(v('ry') * R)
+        .multiply(new THREE.Matrix4().makeRotationX(v('rx') * R))
+        .multiply(new THREE.Matrix4().makeRotationY(-v('rz') * R));
+      return new THREE.Matrix4().makeTranslation(p[0] - v('x') / 100, p[1] + v('z') / 100, p[2] + v('y') / 100)
+        .multiply(rot).multiply(new THREE.Matrix4().makeScale(k, k, k))
+        .multiply(new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2]));
+    }
+    // ปรับในพิกัดของตัวละคร (เหมือนกันทุกไฟล์ แม้โครงกระดูกต้นฉบับหันคนละแบบ)
+    function applyTune(g, p, cfg, binds, bones, toModel) {
+      if (!PIVOT[p.slot]) return;
+      const bi = g.attributes.skinIndex.array, bw = g.attributes.skinWeight.array, sum = {};
+      for (let i = 0; i < bi.length; i++) sum[bi[i]] = (sum[bi[i]] || 0) + bw[i];
+      const d = +Object.keys(sum).reduce((a, b) => sum[a] >= sum[b] ? a : b);
+      const M = new THREE.Matrix4().multiplyMatrices(toModel, bones[d].matrixWorld).multiply(binds[d]);
+      const T = tuneMatrix(p.slot, p.slot + ':' + p.model, cfg.parts.head);
+      // ผมขยับตามหัวที่ปรับด้วย
+      if (p.slot === 'hair') T.premultiply(tuneMatrix('head', 'head:' + cfg.parts.head));
+      const out = M.clone().invert().multiply(T).multiply(M);
+      g.setAttribute('position', g.attributes.position.clone());
+      if (p.slot === 'hair') g.translate(HAIR_SHIFT, 0, 0);
+      g.applyMatrix4(out);
+    }
+    // ชิ้นส่วนที่โหลดเมื่อเลือกใส่เท่านั้น (assets/items)
+    const itemCache = {}, itemWait = {};
+    async function loadItems(d) {
+      const list = await fetch('assets/items/index.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
+      for (const [slot, ids] of Object.entries(list)) ids.forEach(id => d.parts.push({ slot, model: id, g: '*', stub: true }));
+    }
+    function itemParts(slot, id) {
+      const key = slot + '/' + id;
+      if (itemCache[key]) return itemCache[key];
+      if (!itemWait[key]) {
+        itemWait[key] = 1;
+        const get = async ext => { const r = await fetch(`assets/items/${key}.${ext}`); if (!r.ok) throw new Error(); return ext === 'json' ? r.json() : r.arrayBuffer(); };
+        Promise.all([get('json'), get('bin')])
+          .then(([parts, bin]) => { itemCache[key] = parts.map(p => ({ ...p, bin })); rebuildPlayerMesh(); })
+          .catch(() => { delete itemWait[key]; alert('โหลดไฟล์ไม่สำเร็จ: assets/items/' + key); });
+      }
+      return [];
+    }
+    function buildModularMesh(cfg) {
+      const D = cfg.gender === 'f' && DATA.f ? DATA.f : DATA;
+      // each part keeps the bind pose of the body it was made for, so both genders' parts fit either skeleton
+      const inv = list => { const w = []; list.forEach((b, i) => { const m = new THREE.Matrix4().fromArray(b.m); w[i] = b.parent < 0 ? m : w[b.parent].clone().multiply(m); }); return w.map(m => m.clone().invert()); };
+      const root = new THREE.Group(), inner = new THREE.Group();
+      inner.rotation.setFromQuaternion(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0), Math.PI).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0), -Math.PI/2)));
+      inner.position.y = 0.98;
+      root.add(inner);
+      // costumes are shown as modelled: keep the model's own bone lengths, not the player skeleton's
+      const own = (pwList(cfg)||[]).find(p => p.fit);
+      const suitPart = own || cfg.parts.costume && cfg.parts.costume !== 'none' && DATA.parts.find(p => p.slot === 'costume' && p.model === cfg.parts.costume);
+      const fit = suitPart && suitPart.fit, skelBones = fit ? DATA.bones : D.bones;
+      const bones = skelBones.map((b, i) => {
+        const o = new THREE.Bone(); o.name = 'b' + i;
+        new THREE.Matrix4().fromArray(b.m).decompose(o.position, o.quaternion, o.scale);
+        if (fit) { o.position.fromArray(suitPart.bind[i].m, 12); if (i === 0) o.position.add(new THREE.Vector3().fromArray(fit.off)); }
+        return o;
+      });
+      skelBones.forEach((b, i) => (b.parent < 0 ? inner : bones[b.parent]).add(bones[i]));
+      root.updateMatrixWorld(true);
+      const toModel = new THREE.Matrix4().copy(inner.matrixWorld).invert();
+      const skel = new THREE.Skeleton(bones, bones.map(o => new THREE.Matrix4().multiplyMatrices(toModel, o.matrixWorld).invert()));
+      const headMeshes = [];
+      (pwList(cfg) || DATA.parts).flatMap(p => !p.stub ? [p] : cfg.parts[p.slot] === p.model && !(cfg.parts.costume && cfg.parts.costume !== 'none') ? itemParts(p.slot, p.model) : []).forEach(p => {
+        if (!p.pw) {
+        const worn = k => cfg.parts[k] && cfg.parts[k] !== 'none';
+        const suit = worn('costume');
+        if (suit ? p.slot !== 'costume' || cfg.parts.costume !== p.model
+          : p.slot === 'costume'
+          || cfg.parts[p.slot === 'skin' ? 'shirt' : p.slot] !== p.model // skin (arms/hands) follows the shirt
+          || p.slot === 'shirt' && worn('outer') || p.slot === 'hair' && worn('hat')) return;
+        }
+        const at = (T, r, n, norm) => new THREE.BufferAttribute(new T(p.bin || DATA.bin, r[0], r[1]), n, norm);
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', at(Float32Array, p.pos, 3));
+        // ปรับตำแหน่งทรงผมซ้าย/ขวา: ค่ามาก = ขยับไปทางซ้ายของจอ (เมื่อมองหน้าตัวละคร) หน่วยเป็นเมตร
+        g.setAttribute('uv', at(Float32Array, p.uv, 2));
+        g.setAttribute('skinIndex', at(Uint8Array, p.bi, 4));
+        g.setAttribute('skinWeight', at(Float32Array, p.bw, 4));
+        g.setIndex(at(Uint16Array, p.idx, 1));
+        // arm length: 1 = forearm + hand, 2 = hand only (upper-arm bones 9,10,15,16; forearm 11,17)
+        if (cfg.armMode && (p.slot === 'arms' || p.slot === 'body')) {
+          // cut by distance out from the body (elbow or wrist), because some files have no hand weights on one side
+          const w = []; (p.bind || DATA.bones).forEach((n, i) => { const m = new THREE.Matrix4().fromArray(n.m); w[i] = n.parent < 0 ? m : w[n.parent].clone().multiply(m); });
+          const limit = Math.abs(w[cfg.armMode === 2 ? 12 : 11].elements[12]) - 0.02;
+          const pos = g.attributes.position.array, src = g.index.array, keep = [];
+          const gone = v => Math.abs(pos[v*3]) < limit && (p.slot === 'arms' || Math.abs(pos[v*3]) > 0.17);
+          for (let i = 0; i < src.length; i += 3) { const t = [src[i], src[i+1], src[i+2]]; if (p.slot === 'body' ? !t.some(gone) : !t.every(gone)) keep.push(...t); }
+          g.setIndex(keep);
+        }
+        if (!p.pw) applyTune(g, p, cfg, inv(p.bind || DATA.bones), bones, toModel);
+        g.computeVertexNormals();
+        if (p.tex && !texCache[p.tex]) {
+          const t = new THREE.TextureLoader().load('assets/tex/' + p.tex);
+          t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; texCache[p.tex] = t;
+        }
+        const m = new THREE.SkinnedMesh(g, new THREE.MeshLambertMaterial({
+          map: texCache[p.gray && cfg.tints.hair && cfg.tints.hair !== '#ffffff' ? p.gray : p.tex] || null, color: p.pw ? (p.part==='hair'?cfg.tints.hair:p.skin?cfg.tints.skin:null)||'#ffffff' : p.color || cfg.tints[p.slot === 'head' ? 'skin' : p.slot] || '#ffffff', skinning: true,
+          side: THREE.DoubleSide, alphaTest: p.alpha ? 0.15 : 0
+        }));
+        m.frustumCulled = false; m.castShadow = true;
+        inner.add(m); m.bind(new THREE.Skeleton(bones, inv(p.bind || DATA.bones)), new THREE.Matrix4());
+        if (['head', 'face', 'hair', 'costume'].includes(p.slot)) headMeshes.push(m);
+      });
+       // female source models face the other way
+      const mixer = new THREE.AnimationMixer(inner), actions = {};
+      Object.entries(CLIPS).filter(([n]) => n !== 'punch').forEach(([name, tracks]) => {
+        const out = [];
+        tracks.forEach(t => {
+          out.push(new THREE.QuaternionKeyframeTrack('b' + t.b + '.quaternion', t.t, t.q));
+          if (t.p) {
+            const v = [], base = bones[t.b].position;
+            for (let i = 0; i < t.t.length; i++) v.push(base.x, base.y, fit ? base.z + t.p[i * 3 + 2] * fit.k : t.p[i * 3 + 2]);
+            out.push(new THREE.VectorKeyframeTrack('b' + t.b + '.position', t.t, v));
+          }
+        });
+        const a = mixer.clipAction(new THREE.AnimationClip(name, -1, out));
+        if (['jump', 'land', 'turnL', 'turnR'].includes(name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
+        actions[name] = a;
+      });
+      root.userData = { mixer, actions, current: null,
+        headGroup: { set visible(v) { headMeshes.forEach(m => m.visible = v); } } };
+      play(root, 'idle');
+      mixer.update(0);
+      return root;
+    }
+    function play(mesh, name, speed = 1) {
+      const u = mesh.userData;
+      if (!u.actions || !u.actions[name]) return;
+      const next = u.actions[name];
+      next.timeScale = speed;
+      if (u.current === name) return;
+      const prev = u.actions[u.current];
+      next.reset().play();
+      if (prev) prev.crossFadeTo(next, 0.18, false);
+      u.current = name;
+    }
+    const makeCharacter = cfg => DATA ? buildModularMesh(cfg) : buildCharacterMesh(cfg);
+
+    let playerMesh = buildCharacterMesh(charConfig);
+    const playerState = {
+      pos: new THREE.Vector3(22, 0, 72), velY: 0, rotY: Math.PI, onGround: true,
+      crouching: false, animTime: 0, runTime: 0, landTime: 0, turnTime: 0, lastRot: Math.PI, fallV: 0
+    };
+    playerMesh.position.copy(playerState.pos);
+    scene.add(playerMesh);
+    function rebuildPlayerMesh() {
+      scene.remove(playerMesh);
+      playerMesh.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+      playerMesh = makeCharacter(charConfig);
+      playerMesh.position.copy(playerState.pos);
+      playerMesh.rotation.y = playerState.rotY;
+      playerMesh.userData.headGroup.visible = APP.mode !== 'game' || APP.camMode === 'third';
+      scene.add(playerMesh);
+    }
+    let ICAT={};
+    async function loadFemale(d){
+      const get=async u=>{const r=await fetch(u);if(!r.ok){alert('โหลดไฟล์ไม่สำเร็จ: '+u);throw new Error(u);}return r;};
+      const J=async n=>(await get(`assets/${n}.json`)).json();
+      const [mod,f1,f2]=await Promise.all(['mod','female','female2'].map(J)), bin=await (await get('assets/mod.bin')).arrayBuffer();
+      const bones={character:d.bones,female:f1.bones,female2:f2.bones};
+      d.f={bones:f1.bones}; d.parts=mod.parts.map(p=>({...p,bin,bind:(mod.binds||{})[p.ref]||bones[p.ref]}));
+    }
+    // picture of one part, drawn once and cached
+    const thumbs={}; let tr;
+    async function thumb(slot,model){
+      const key=slot+model; if(thumbs[key]) return thumbs[key];
+      tr=tr||new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true}); tr.setSize(128,128);
+      const sc=new THREE.Scene(), g=new THREE.Group(); g.rotation.x=-Math.PI/2; sc.add(g,new THREE.AmbientLight(0xffffff,1));
+      const box=new THREE.Box3();
+      for(const p of DATA.parts.filter(p=>p.slot===slot&&p.model===model)){
+        const at=(T,r,n)=>new THREE.BufferAttribute(new T(p.bin||DATA.bin,r[0],r[1]),n);
+        const geo=new THREE.BufferGeometry(); geo.setAttribute('position',at(Float32Array,p.pos,3)); geo.setAttribute('uv',at(Float32Array,p.uv,2)); geo.setIndex(at(Uint16Array,p.idx,1));
+        let t=null; if(p.tex){t=await new THREE.TextureLoader().loadAsync('assets/tex/'+p.tex); t.flipY=false;}
+        g.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide,alphaTest:0.15})));
+        const a=geo.attributes.position; for(const i of geo.index.array) box.expandByPoint(new THREE.Vector3(a.getX(i),a.getZ(i),-a.getY(i)));
+      }
+      const c=box.getCenter(new THREE.Vector3()), z=box.getSize(new THREE.Vector3()), h=Math.max(z.x,z.y)*0.55;
+      const cam=new THREE.OrthographicCamera(-h,h,h,-h,0.01,20); cam.position.set(c.x,c.y,c.z-5); cam.lookAt(c);
+      tr.render(sc,cam); return thumbs[key]=tr.domElement.toDataURL();
+    }
+    (async function loadAssets() {
+      const box = document.createElement('div');
+      box.style.cssText = 'position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:#0b1020;text-align:center;padding:20px';
+      box.textContent = 'กำลังโหลดตัวละคร…';
+      document.body.appendChild(box);
+      const get = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r; };
+      try {
+        const [d, bin, clips] = await Promise.all([
+          get('assets/character.json').then(r => r.json()),
+          get('assets/character.bin').then(r => r.arrayBuffer()),
+          get('assets/anims.json').then(r => r.json())]);
+        const manager = [...new Set(d.parts.map(p => p.tex).filter(Boolean))];
+        let n = 0;
+        await Promise.all(manager.map(async f => {
+          const t = await new THREE.TextureLoader().loadAsync('assets/tex/' + f);
+          t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; texCache[f] = t;
+          box.textContent = 'กำลังโหลด Texture ' + (++n) + '/' + manager.length;
+        }));
+        d.bin = bin; await loadFemale(d); await loadTune(); await loadItems(d); PW = await fetch('assets/pw/index.json').then(r=>r.json()).catch(()=>({})); DATA = d; CLIPS = clips;
+        charConfig.gender=localStorage.getItem('fw_gender')||'m';try{charConfig.tints=JSON.parse(localStorage.getItem('fw_tints'))||{};}catch(x){charConfig.tints={};}
+        charConfig.costume=localStorage.getItem('fw_char')||Object.keys(PW).sort()[0];
+        try{const sv=JSON.parse(localStorage.getItem('fw_outfit_v15'));if(sv&&sv.parts)Object.assign(charConfig,sv);}catch(e){}
+        fixOutfit(charConfig);
+        rebuildPlayerMesh();
+        box.remove();
+      } catch (e) {
+        box.textContent = 'โหลดโมเดลไม่สำเร็จ (' + e.message + ') ต้องเปิดผ่านเว็บเซิร์ฟเวอร์ แตะเพื่อเล่นด้วยตัวละครสำรองแบบง่าย';
+        box.onclick = () => box.remove();
+      }
+    })();
+
+    // ==================== 6. INPUTS (KEYBOARD, MOUSE, TOUCH) ====================
+    const keys = {};
+    let isDraggingLook = false;
+    let lastMouseX = 0, lastMouseY = 0;
+
+    window.addEventListener('keydown', (e) => {
+      if (APP.mode !== 'game') return;
+      if (e.code === 'Escape') {
+        toggleSettingsModal();
+        return;
+      }
+      if (APP.paused) return;
+      keys[e.code] = true;
+      if (e.code === 'KeyV') toggleCameraMode();
+      if (e.code === 'KeyC') { playerState.crouching = !playerState.crouching; }
+      if (e.code === 'KeyH') toggleHUD();
+      if (e.code === 'KeyF' && !e.repeat) punch();
+    });
+
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (APP.mode === 'creator' || (APP.mode === 'game' && !APP.paused)) {
+        isDraggingLook = true;
+        lastMouseX = e.clientX;
+        lastMouseY = e.clientY;
+      }
+    });
+    window.addEventListener('mouseup', () => { isDraggingLook = false; });
+    window.addEventListener('mousemove', (e) => {
+      if (!isDraggingLook) return;
+      const dx = e.clientX - lastMouseX;
+      const dy = e.clientY - lastMouseY;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+      if (APP.mode === 'creator') {
+        playerState.rotY += dx * 0.012;
+        creatorTilt = Math.max(-0.7, Math.min(1.2, creatorTilt + dy * 0.008));
+      } else if (APP.mode === 'game' && !APP.paused) {
+        APP.camYaw -= dx * 0.005 * APP.sensitivity;
+        APP.camPitch = Math.max(-0.55, Math.min(1.05, APP.camPitch + dy * 0.004 * APP.sensitivity));
+      }
+    });
+
+    canvas.addEventListener('wheel', (e) => {
+      if (APP.mode === 'game' && APP.camMode === 'third' && !APP.paused) {
+        APP.camDist = Math.max(1.5, Math.min(11, APP.camDist + e.deltaY * 0.004));
+      }
+    }, { passive: true });
+
+    let creatorZoom = 1, pinch = 0, creatorTilt = 0.04;
+    const VIEWS = { head: [1.74, 0.85], body: [1.35, 1.5], legs: [0.65, 1.7], feet: [0.15, 1.2], full: [0.95, 2.6] };
+    let creatorView = VIEWS.full;
+    document.querySelectorAll('#view-bar button').forEach(b => b.addEventListener('click', () => {
+      creatorView = VIEWS[b.dataset.view]; creatorZoom = 1; creatorTilt = 0.04;
+      document.querySelectorAll('#view-bar button').forEach(x => x.classList.toggle('on', x === b));
+    }));
+    canvas.addEventListener('wheel', e => { if (APP.mode === 'creator') creatorZoom = Math.max(0.35, Math.min(1.5, creatorZoom + e.deltaY * 0.001)); }, { passive: true });
+    canvas.addEventListener('touchmove', e => {
+      if (APP.mode !== 'creator' || e.touches.length !== 2) { pinch = 0; return; }
+      const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      if (pinch) creatorZoom = Math.max(0.35, Math.min(1.5, creatorZoom * pinch / d));
+      pinch = d;
+    }, { passive: true });
+    canvas.addEventListener('touchend', () => { pinch = 0; });
+    // Creator touch drag
+    canvas.addEventListener('touchstart', (e) => {
+      if (APP.mode === 'creator' && e.touches.length === 1) {
+        lastMouseX = e.touches[0].clientX;
+      }
+    }, { passive: true });
+    canvas.addEventListener('touchmove', (e) => {
+      if (APP.mode === 'creator' && e.touches.length === 1) {
+        const dx = e.touches[0].clientX - lastMouseX;
+        lastMouseX = e.touches[0].clientX;
+        playerState.rotY += dx * 0.015;
+      }
+    }, { passive: true });
+
+    // Mobile Virtual Joystick & Look Zone
+    const joyZone = document.getElementById('joystick-zone');
+    const joyKnob = document.getElementById('joystick-knob');
+    const lookZone = document.getElementById('touch-look-zone');
+    const mobileInput = { x: 0, y: 0, run: false, jump: false };
+    let joyTouchId = null;
+
+    joyZone.addEventListener('touchstart', (e) => {
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+      updateJoystick(t);
+    }, { passive: true });
+    joyZone.addEventListener('touchmove', (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) updateJoystick(t);
+      }
+    }, { passive: true });
+    function resetJoystick() {
+      joyTouchId = null;
+      mobileInput.x = 0; mobileInput.y = 0;
+      joyKnob.style.transform = 'translate(0px, 0px)';
+    }
+    joyZone.addEventListener('touchend', resetJoystick);
+    joyZone.addEventListener('touchcancel', resetJoystick);
+
+    function updateJoystick(touch) {
+      const rect = joyZone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = rect.width * 0.36;
+      let dx = touch.clientX - cx;
+      let dy = touch.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      mobileInput.x = dx / maxR;
+      mobileInput.y = dy / maxR;
+    }
+
+    let lookTouchId = null, lookLastX = 0, lookLastY = 0;
+    lookZone.addEventListener('touchstart', (e) => {
+      const t = e.changedTouches[0];
+      lookTouchId = t.identifier;
+      lookLastX = t.clientX; lookLastY = t.clientY;
+    }, { passive: true });
+    lookZone.addEventListener('touchmove', (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === lookTouchId && touches.size < 2) {
+          const dx = t.clientX - lookLastX;
+          const dy = t.clientY - lookLastY;
+          lookLastX = t.clientX; lookLastY = t.clientY;
+          APP.camYaw -= dx * 0.006 * APP.sensitivity;
+          APP.camPitch = Math.max(-0.55, Math.min(1.05, APP.camPitch + dy * 0.005 * APP.sensitivity));
+        }
+      }
+    }, { passive: true });
+
+    const mBtnRun = document.getElementById('m-btn-run');
+    const press=(el,down,up)=>{el.style.touchAction='none';
+      el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);down();});
+      for(const n of ['pointerup','pointercancel','lostpointercapture']) el.addEventListener(n,()=>up&&up());};
+    press(mBtnRun,()=>{mobileInput.run=true;mBtnRun.classList.add('active');},()=>{mobileInput.run=false;mBtnRun.classList.remove('active');});
+    press(document.getElementById('m-btn-jump'),()=>{mobileInput.jump=true;});
+    const mBtnCrouch=document.getElementById('m-btn-crouch');
+    press(mBtnCrouch,()=>{playerState.crouching=!playerState.crouching;mBtnCrouch.classList.toggle('active',playerState.crouching);});
+    press(document.getElementById('m-btn-punch'),()=>punch());
+
+    // HP / Stamina / Punch
+    const vit={ar:0,hp:100,st:100,wait:0,cool:0,swing:0,tired:false};
+    function punch(){ if(APP.mode!=='game'||APP.paused||vit.cool>0||vit.hp<=0)return; vit.wait=1;vit.cool=0.75;vit.swing=0.7; }
+    window.armor=n=>{vit.ar=Math.max(0,Math.min(100,n));};
+    window.damage=n=>{const a=Math.min(vit.ar,n);vit.ar-=a;n-=a;vit.hp=Math.max(0,vit.hp-n);const f=document.getElementById('hurt');f.style.opacity=0.45;setTimeout(()=>f.style.opacity=0,180);
+      if(vit.hp===0)setTimeout(()=>{vit.hp=100;vit.st=100;},4000);};
+    function aim(a,c,w,dir){
+      const b=playerMesh.getObjectByName('b'+a),k=playerMesh.getObjectByName('b'+c); if(!b||!k)return;
+      playerMesh.updateMatrixWorld(true);
+      const V=THREE.Vector3,Q=THREE.Quaternion;
+      const cur=k.getWorldPosition(new V()).sub(b.getWorldPosition(new V())).normalize();
+      const to=new V(...dir).normalize().applyQuaternion(playerMesh.getWorldQuaternion(new Q()));
+      const p=b.parent.getWorldQuaternion(new Q());
+      const d=new Q().slerp(new Q().setFromUnitVectors(cur,to),w);
+      b.quaternion.premultiply(p.clone().invert().multiply(d).multiply(p));
+    }
+    const ip=new Map(), pq=new THREE.Quaternion();
+    function punchPose(t){
+      const w=Math.min(1,t/0.12,(1-t)/0.2);
+      for(const k of CLIPS.punch){
+        if([0,1].includes(k.b)||DATA.bones[k.b].id>=41&&DATA.bones[k.b].id<=54) continue;
+        const b=playerMesh.getObjectByName('b'+k.b); if(!b) continue;
+        if(!ip.has(k)) ip.set(k,new THREE.QuaternionKeyframeTrack('q',k.t,k.q).createInterpolant());
+        b.quaternion.slerp(pq.fromArray(ip.get(k).evaluate(t*k.t[k.t.length-1])),Math.max(0,w));
+      }
+    }
+    function updateVitals(dt,running){
+      vit.cool-=dt;vit.swing-=dt;vit.wait-=dt;
+      if(running){vit.st=Math.max(0,vit.st-14*dt);vit.wait=1;} else if(vit.wait<=0)vit.st=Math.min(100,vit.st+22*dt);
+      if(vit.st<=0)vit.tired=true; if(vit.st>25)vit.tired=false;
+      for(const k of ['hp','ar','st']){document.getElementById(k+'-fill').style.width=vit[k]+'%';document.getElementById(k+'-num').textContent=Math.ceil(vit[k])+'/100';}
+    }
+    window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mobileInput.x=mobileInput.y=0;mobileInput.run=mobileInput.jump=false;});
+    // pinch zoom
+    const touches=new Map();let gap=0;
+    lookZone.style.touchAction='none';
+    lookZone.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){touches.set(e.pointerId,e);lookZone.setPointerCapture(e.pointerId);}});
+    lookZone.addEventListener('pointermove',e=>{if(!touches.has(e.pointerId))return;touches.set(e.pointerId,e);
+      if(touches.size===2){const [p,q]=touches.values();const d=Math.hypot(p.clientX-q.clientX,p.clientY-q.clientY);
+        if(gap)APP.camDist=Math.max(1.5,Math.min(11,APP.camDist*gap/d));gap=d;}});
+    for(const n of ['pointerup','pointercancel'])lookZone.addEventListener(n,e=>{touches.delete(e.pointerId);gap=0;});
+
+    document.getElementById('m-btn-cam').addEventListener('click', toggleCameraMode);
+
+    // ==================== 7. UI & SCREEN NAVIGATION ====================
+    const screens = {
+      start: document.getElementById('screen-start'),
+      creator: document.getElementById('screen-creator'),
+      game: document.getElementById('screen-game')
+    };
+    const mobileControlsEl = document.getElementById('mobile-controls');
+
+    function setScreen(name) {
+      APP.mode = name;
+      Object.entries(screens).forEach(([k, el]) => el.classList.toggle('active', k === name));
+      mobileControlsEl.classList.toggle('active', name === 'game' && APP.showTouchControls);
+
+      if (name === 'creator') {
+        playerState.pos.set(22, 0, 72);
+        playerState.rotY = 0;
+        playerMesh.position.copy(playerState.pos);
+        playerMesh.userData.headGroup.visible = true;
+      } else if (name === 'game') {
+        document.getElementById('hud-player-name').textContent = charConfig.name || 'นักเรียนฝางวิทย์';
+        playerState.pos.set(22, 0, 72);
+        playerState.rotY = Math.PI;
+        APP.camYaw = 0;
+        APP.camPitch = 0.22;
+        playerMesh.userData.headGroup.visible = (APP.camMode === 'third');
+      }
+    }
+
+    const nameInput = document.getElementById('player-name-input');
+    if (hasSavedChar) {
+      nameInput.value = charConfig.name;
+      document.getElementById('btn-quick-enter').style.display = 'inline-flex';
+    }
+
+    document.querySelectorAll('#start-presets .preset-btn, #ingame-presets .preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => applyGraphicsPreset(btn.dataset.preset));
+    });
+
+    document.getElementById('btn-to-creator').addEventListener('click', () => {
+      charConfig.name = nameInput.value.trim() || 'นักเรียนฝางวิทย์';
+      setScreen('creator');
+      renderCreatorTab('head');
+    });
+
+    document.getElementById('btn-quick-enter').addEventListener('click', () => {
+      charConfig.name = nameInput.value.trim() || charConfig.name;
+      setScreen('game');
+    });
+
+    document.getElementById('btn-creator-back').addEventListener('click', () => setScreen('start'));
+
+    // Character Creator Tabs
+    let activeCreatorTab = 'head';
+    const creatorBody = document.getElementById('creator-body');
+    document.querySelectorAll('#creator-tabs .tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#creator-tabs .tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderCreatorTab(btn.dataset.tab);
+      });
+    });
+
+    const CATS=[['head','หัว'],['hair','ทรงผม'],['shirt','เสื้อ'],['outer','เสื้อนอก'],['arms','แขน/ถุงมือ'],['pants','กางเกง'],['shoes','รองเท้า'],['hat','หมวก'],['face','แว่นตา'],['bag','กระเป๋า'],['gear','อุปกรณ์'],['costume','คอสตูม']];
+    const TABS=[['sex','เพศ',[]],['head','หัว',['head']],['hair','ทรงผม',['hair']],['shirt','เสื้อ',['shirt']],['pants','กางเกง',['pants']],['costume','คอสตูม',['costume']]];
+    const OPT=['pants','hair','hat','face','bag','gear','outer','costume'];
+    const SKIN=['#ffffff','#f2d7c0','#d9ac86','#ad7d59','#7a543b'], HAIR=['#ffffff','#2b2b2b','#5a3a22','#8b5a2b','#d9b25f','#b5432f','#e86aa6','#8e5bd1','#3465c9','#2f9d8f','#4caf50','#9aa0a6'];
+    const listOf=(slot,g)=>[...new Set(DATA.parts.filter(p=>p.slot===slot&&(p.g===g||p.g==='*')).map(p=>p.model))].filter(m=>!TUNE.hidden.includes(slot+':'+m)).sort();
+    // drop any number that has no file behind it
+    function fixOutfit(c){
+      c.gender=c.gender==='f'?'f':'m';
+      c.tints=c.tints||{}; c.tints.hair=c.tints.hair||'#2b2b2b';
+      for(const [slot] of CATS){ if(slot==='color') continue; const l=listOf(slot,c.gender);
+        if(!l.includes(c.parts[slot]) && !(OPT.includes(slot)&&c.parts[slot]==='none')) c.parts[slot]=OPT.includes(slot)||!l.length?'none':slot==='shirt'&&l.includes(c.parts.head)?c.parts.head:l[0]; }
+    }
+    let PW={}; const pwCache={}, pwWait={};
+    function pwLoad(id){
+      if(pwCache[id]||pwWait[id]) return; pwWait[id]=1;
+      const bar=document.getElementById('loading'); bar.style.display='block';
+      const done=()=>{if(Object.keys(pwWait).every(k=>pwCache[k]||!pwWait[k]))bar.style.display='none';};
+      const get=u=>fetch(u).then(r=>{if(!r.ok)throw 0;return r;});
+      Promise.all([get(`assets/pw/${id}.json`).then(r=>r.json()),get(`assets/pw/${id}.bin`).then(r=>r.arrayBuffer())])
+        .then(async([j,bin])=>{
+          await Promise.all([...new Set(j.parts.flatMap(p=>[p.tex,p.gray]).filter(Boolean))].map(async n=>{const t=await new THREE.TextureLoader().loadAsync('assets/tex/'+n);t.flipY=false;t.wrapS=t.wrapT=THREE.RepeatWrapping;texCache[n]=t;}));
+          pwCache[id]=j.parts.map(p=>({...p,bin,bind:j.bones,alpha:true,pw:true}));done();rebuildPlayerMesh();})
+        .catch(()=>{pwWait[id]=0;done();alert('โหลดตัวละคร '+id+' ไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วเลือกใหม่');});
+    }
+    // null = use the old modular parts
+    function pwList(cfg){
+      const get=(id,slot)=>{if(!pwCache[id]){pwLoad(id);return[];}return pwCache[id].filter(p=>p.slot===slot);};
+      if(cfg.costume&&PW[cfg.costume]) return get(cfg.costume,'costume');
+      const w=cfg.pw; if(!w||!PW[w.base]) return null;
+      const out=[...get(w.base,'base')];
+      for(const k of ['hair','shirt','vest','hat','glasses','bag','mask','neck','watch','ears','band','props']) if(w[k]&&PW[w[k]]) out.push(...get(w[k],k));
+      const shoes=w.shoes&&PW[w.shoes]?w.shoes:null, legs=w.pants&&PW[w.pants.slice(1)]?w.pants:null;
+      const short=legs?legs[0]==='S':!PW[w.base].includes('pants');
+      const lid=legs?legs.slice(1):w.base;
+      if(short&&PW[lid].includes('shorts_bare')) out.push(...get(lid,shoes?'shorts_shoes':'shorts_bare'));
+      else { out.push(...get(lid,'pants')); out.push(...(shoes?get(shoes,'shoes'):get(w.base,'barefeet'))); }
+      return out;
+    }
+    const PWCAT=[['base','ตัวหลัก'],['hair','ทรงผม'],['shirt','เสื้อ'],['vest','เสื้อกั๊ก'],['pants','ขายาว/ขาสั้น'],['shoes','รองเท้า'],['hat','หมวก'],['glasses','แว่นตา'],['bag','กระเป๋า'],['mask','หน้ากาก'],['neck','สร้อยคอ'],['watch','นาฬิกา'],['ears','หู'],['band','สายคาด'],['props','อุปกรณ์']];
+    function pwPick(title,ids,cur,set){
+      const l=['none',...ids];
+      picker(title,l,cur||'none',v=>set(v==='none'?null:v));
+    }
+    function picker(title,list,value,set){
+      const el=(t,p,txt)=>{const e=document.createElement(t);p.appendChild(e);if(txt!==undefined)e.textContent=txt;return e;};
+      const wrap=el('div',creatorBody); wrap.style.cssText='grid-column:1/-1;width:100%;margin:10px 0';
+      el('div',wrap,title+' ('+list.filter(v=>v!=='none').length+')');
+      if(!list.filter(v=>v!=='none').length){el('div',wrap,'ไม่มีชิ้นส่วนให้เลือก');return;}
+      const row=el('div',wrap); row.style.cssText='display:flex;gap:8px;align-items:center;margin-top:6px';
+      const btn=t=>{const b=el('button',row,t);b.type='button';b.style.cssText='width:40px;height:36px';return b;};
+      const prev=btn('◀'), range=el('input',row), next=btn('▶'), num=el('b',row);
+      range.type='range';range.min=0;range.max=list.length-1;range.style.flex='1';num.style.cssText='min-width:44px;text-align:center;border:1px solid #889;border-radius:6px;padding:6px';
+      let i=Math.max(0,list.indexOf(value));
+      const show=()=>{range.value=i;num.textContent=list[i]==='none'?'0':String(list[i]).replace(/^[mfLBS]0?/,'');prev.disabled=i===0;next.disabled=i===list.length-1;};
+      const go=n=>{n=Math.max(0,Math.min(list.length-1,n));if(n===i)return;i=n;show();set(list[i]);rebuildPlayerMesh();};
+      prev.onclick=()=>go(i-1);next.onclick=()=>go(i+1);range.oninput=()=>go(Number(range.value));show();
+    }
+    const PANTS=[['L','ขายาว'],['B','ขาสั้น'],['S','ขาสั้น+รองเท้า']];
+    let pantsKind=null;
+    function pantsPicker(list){
+      const cur=charConfig.parts.pants;
+      if(!pantsKind) pantsKind=cur&&cur!=='none'?cur[0]:'L';
+      const row=document.createElement('div');row.className='pills';creatorBody.appendChild(row);
+      for(const [k,n] of PANTS){
+        const b=document.createElement('button');b.type='button';b.textContent=n;b.className=pantsKind===k?'on':'';row.appendChild(b);
+        // สลับแบบแล้วคงหมายเลขเดิมไว้ถ้ามี
+        b.onclick=()=>{pantsKind=k;const same=charConfig.parts.pants&&k+charConfig.parts.pants.slice(1);if(list.includes(same)){charConfig.parts.pants=same;rebuildPlayerMesh();}renderCreatorTab('pants');};
+      }
+      const l=['none',...list.filter(v=>v[0]===pantsKind)];
+      picker(PANTS.find(p=>p[0]===pantsKind)[1],l,l.includes(cur)?cur:'none',v=>charConfig.parts.pants=v);
+    }
+    function renderCreatorTab(tab){
+      creatorBody.innerHTML=''; if(!DATA) return;
+      let gone=[]; try{gone=JSON.parse(localStorage.getItem('fw_deleted'))||[];}catch(e){}
+      const F='11842 11843 11875 11883 11884 11803 11823 11824 11828 11841 11851 11856 11861 11863 11904 11907 11949 11951 11955 11956 11976 11979 11989 11991 12004 12005 12012'.split(' ');
+      const U='11835 11866 11893 11808 11809 11834 11882 11894 11895 11897 11917'.split(' '); // suits: listed for both
+      const g=charConfig.gender==='f'?'f':'m';
+      const ids=Object.keys(PW).filter(i=>!gone.includes(i)&&(U.includes(i)||F.includes(i)===(g==='f'))).sort();
+      const bar=document.createElement('div');bar.style.cssText='grid-column:1/-1;display:flex;gap:8px;width:100%';creatorBody.appendChild(bar);
+      for(const [k,n] of [['m','♂ ชาย'],['f','♀ หญิง']]){const e=document.createElement('button');e.type='button';e.textContent=n;e.className=g===k?'on':'';e.style.cssText='flex:1;padding:9px';e.onclick=()=>{charConfig.gender=k;try{localStorage.setItem('fw_gender',k);}catch(x){}charConfig.costume=null;renderCreatorTab();};bar.appendChild(e);}
+      if(!ids.includes(charConfig.costume)) charConfig.costume=ids[0]||null;
+      const store=()=>{try{localStorage.setItem('fw_deleted',JSON.stringify(gone));localStorage.setItem('fw_char',charConfig.costume||'');}catch(e){}};
+      if(ids.length) picker('ตัวละคร',ids,charConfig.costume,v=>{charConfig.costume=v;store();});
+      const btn=(t,on)=>{const e=document.createElement('button');e.type='button';e.textContent=t;e.style.cssText='grid-column:1/-1;width:100%;padding:10px;margin-top:8px';e.onclick=on;creatorBody.appendChild(e);};
+      if(ids.length>1) btn('ลบตัวละครนี้',()=>{if(!confirm('ลบตัวละคร '+charConfig.costume+' ออกจากรายการ?'))return;const i=ids.indexOf(charConfig.costume);gone.push(charConfig.costume);charConfig.costume=ids[i+1]||ids[i-1];store();rebuildPlayerMesh();renderCreatorTab();});
+      if(gone.length) btn('กู้คืนตัวที่ลบ ('+gone.length+')',()=>{gone=[];store();renderCreatorTab();});
+      const num=Array.from({length:12},(_,i)=>String(i+1));
+      for(const [key,title,pal] of [['hair','สีผม',['#ffffff','#2b2b2b','#5a3a22','#8b5a2b','#d9b25f','#b5432f','#e86aa6','#8e5bd1','#3465c9','#2f9d8f','#4caf50','#9aa0a6']],['skin','สีผิว',['#ffffff','#f2d7c0','#d9ac86','#ad7d59','#7a543b']]])
+        picker(title,num.slice(0,pal.length),String(Math.max(0,pal.indexOf(charConfig.tints[key]))+1),v=>{charConfig.tints[key]=pal[v-1];try{localStorage.setItem('fw_tints',JSON.stringify(charConfig.tints));}catch(x){}});
+      rebuildIfChanged();
+    }
+    let shown=null; function rebuildIfChanged(){ if(shown!==charConfig.costume){shown=charConfig.costume;rebuildPlayerMesh();} }
+
+    creatorBody.parentElement.classList.add('shop');
+    document.querySelector('.g-btn').parentElement.style.display='none';
+    document.querySelectorAll('.tab-btn[data-tab]').forEach(b=>b.style.display='none');
+    document.querySelectorAll('.g-btn').forEach(x=>x.addEventListener('click',()=>{
+      const g=x.dataset.g, old=charConfig.gender==='f'?'f':'m'; if(!DATA||g===old) return;
+      charConfig.outfit=charConfig.outfit||{}; charConfig.outfit[old]={...charConfig.parts};
+      charConfig.parts={...(charConfig.outfit[g]||{})}; charConfig.gender=g; fixOutfit(charConfig); rebuildPlayerMesh(); renderCreatorTab(activeCreatorTab);
+    }));
+
+    document.getElementById('btn-random-char').style.display='none';
+
+
+    document.getElementById('btn-save-enter').addEventListener('click', () => {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(charConfig)); } catch (_) {}
+      setScreen('game');
+    });
+
+    // HUD Controls
+    function toggleCameraMode() {
+      APP.camMode = APP.camMode === 'third' ? 'first' : 'third';
+      document.getElementById('hud-cam-mode').textContent = APP.camMode === 'third' ? 'Third Person' : 'First Person';
+      playerMesh.userData.headGroup.visible = (APP.camMode === 'third');
+    }
+    function toggleHUD() {
+      APP.hudHidden = !APP.hudHidden;
+      screens.game.classList.toggle('hud-hidden', APP.hudHidden);
+      document.getElementById('btn-toggle-hud').textContent = APP.hudHidden ? 'แสดง HUD' : 'ซ่อน HUD';
+    }
+    const settingsModal = document.getElementById('modal-settings');
+    function toggleSettingsModal() {
+      APP.paused = !APP.paused;
+      settingsModal.classList.toggle('active', APP.paused);
+    }
+
+    document.getElementById('btn-toggle-cam').addEventListener('click', toggleCameraMode);
+    document.getElementById('btn-toggle-hud').addEventListener('click', toggleHUD);
+    document.getElementById('btn-open-settings').addEventListener('click', toggleSettingsModal);
+    document.getElementById('btn-close-settings').addEventListener('click', toggleSettingsModal);
+
+    document.getElementById('sens-slider').addEventListener('input', (e) => {
+      APP.sensitivity = parseFloat(e.target.value);
+    });
+    const btnTouchToggle = document.getElementById('btn-toggle-touch');
+    btnTouchToggle.textContent = APP.showTouchControls ? 'เปิดอยู่' : 'ปิดอยู่';
+    btnTouchToggle.addEventListener('click', () => {
+      APP.showTouchControls = !APP.showTouchControls;
+      btnTouchToggle.textContent = APP.showTouchControls ? 'เปิดอยู่' : 'ปิดอยู่';
+      mobileControlsEl.classList.toggle('active', APP.mode === 'game' && APP.showTouchControls);
+    });
+
+    document.getElementById('btn-goto-creator').addEventListener('click', () => {
+      toggleSettingsModal();
+      setScreen('creator');
+      renderCreatorTab('head');
+    });
+    document.getElementById('btn-goto-start').addEventListener('click', () => {
+      toggleSettingsModal();
+      setScreen('start');
+    });
+
+    // ==================== 8. COLLISION & PHYSICS ====================
+    function b3Ground(x, z, y) {
+      const lx = B3.cz - z, lz = x - B3.cx; let g = 0;
+      for (const f of B3.floors) if (lx >= f.x1 && lx <= f.x2 && lz >= f.z1 && lz <= f.z2) { const h = f.y(lx, lz); if (h <= y + 0.45 && h > g) g = h; }
+      return g;
+    }
+    function isPointBlocked(x, z, radius = 0.38, camY) {
+      const lx = B3.cz - z, lz = x - B3.cx, y = playerState.pos.y;
+      for (const b of B3.solids) {
+        if (camY === undefined ? b.cam || y + 1.7 <= b.y1 || y + 0.4 >= b.y2 : camY <= b.y1 || camY >= b.y2) continue;
+        const r = Math.min(radius, 0.3);
+        if (lx + r > b.x1 && lx - r < b.x2 && lz + r > b.z1 && lz - r < b.z2) return true;
+      }
+      if (x < -105 || x > 105 || z < -70 || z > 88) return true;
+      for (let i = 0; i < colliders.length; i++) {
+        const c = colliders[i];
+        if (x + radius > c.minX && x - radius < c.maxX && z + radius > c.minZ && z - radius < c.maxZ) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // ==================== 9. ZONE DETECTION ====================
+    const zoneLabel = document.getElementById('zone-label');
+    function updateZone() {
+      const px = playerState.pos.x;
+      const pz = playerState.pos.z;
+
+      // Zone name
+      let currentZone = 'บริเวณโรงเรียนฝางวิทยายน';
+      if (pz > 69) currentZone = 'หน้าโรงเรียน • ถนนมะลิวัลย์';
+      else {
+        for (const z of zones) {
+          if (Math.hypot(px - z.x, pz - z.z) <= z.r) {
+            currentZone = z.name;
+            break;
+          }
+        }
+      }
+      zoneLabel.textContent = currentZone;
+
+    }
+
+    // ==================== 10. MAIN GAME LOOP ====================
+    let lastTime = performance.now();
+    let fpsFrames = 0, fpsTimer = 0;
+    const fpsEl = document.getElementById('hud-fps');
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      fpsFrames++;
+      fpsTimer += dt;
+      if (fpsTimer >= 0.5) {
+        fpsEl.textContent = Math.round(fpsFrames / fpsTimer) + ' FPS';
+        fpsFrames = 0; fpsTimer = 0;
+      }
+
+      if (APP.mode === 'start') {
+        const t = now * 0.00025;
+        camera.position.set(30 + Math.sin(t) * 14, 7.5, 86 + Math.cos(t) * 4);
+        camera.lookAt(32, 2.5, 68);
+        renderer.render(scene, camera);
+        return;
+      }
+
+      if (APP.mode === 'creator') {
+        playerMesh.rotation.y = playerState.rotY;
+        const W = innerWidth, H = innerHeight, narrow = W <= 768;
+        // centre the character in the area the panel leaves free
+        camera.setViewOffset(W, H, narrow ? 0 : 195, narrow ? H * 0.27 : 0, W, H);
+        const dist = 0.82 * creatorView[1] * (narrow ? 1.75 : 1) * creatorZoom, ty = creatorView[0];
+        camera.position.set(playerState.pos.x, Math.max(0.05, ty + Math.sin(creatorTilt) * dist), playerState.pos.z + Math.cos(creatorTilt) * dist);
+        camera.lookAt(playerState.pos.x, ty, playerState.pos.z);
+        play(playerMesh, 'idle');
+        if (playerMesh.userData.mixer) playerMesh.userData.mixer.update(dt);
+        renderer.render(scene, camera);
+        return;
+      }
+      camera.clearViewOffset();
+
+      // === IN-GAME UPDATE ===
+      if (!APP.paused) {
+        let moveForward = 0, moveRight = 0;
+        if (keys['KeyW'] || keys['ArrowUp']) moveForward += 1;
+        if (keys['KeyS'] || keys['ArrowDown']) moveForward -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) moveRight += 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) moveRight -= 1;
+
+        if (Math.abs(mobileInput.x) > 0.1 || Math.abs(mobileInput.y) > 0.1) {
+          moveRight += mobileInput.x;
+          moveForward -= mobileInput.y;
+        }
+
+        if (vit.hp <= 0) moveForward = moveRight = 0;
+        const mag = Math.hypot(moveForward, moveRight);
+        const isMoving = mag > 0.05;
+        const isRunning = (keys['ShiftLeft'] || keys['ShiftRight'] || mobileInput.run) && !playerState.crouching && vit.st > 0 && !vit.tired && vit.hp > 0;
+        playerState.runTime = isRunning && isMoving ? playerState.runTime + dt : 0;
+        const sprint = playerState.runTime > 1.5;
+        const speed = playerState.crouching ? 0.9 : (sprint ? 5.4 : isRunning ? 3.8 : 1.6);
+
+        let tx = 0, tz = 0;
+        if (isMoving) {
+          const nf = moveForward / Math.max(1, mag), nr = moveRight / Math.max(1, mag);
+          const sinY = Math.sin(APP.camYaw), cosY = Math.cos(APP.camYaw);
+          tx = (-sinY * nf + cosY * nr) * speed; tz = (-cosY * nf - sinY * nr) * speed;
+        }
+        if (playerState.onGround) {
+          const k = Math.min(1, dt * (isMoving ? 2.6 : 4));
+          playerState.vx = (playerState.vx || 0) + (tx - (playerState.vx || 0)) * k;
+          playerState.vz = (playerState.vz || 0) + (tz - (playerState.vz || 0)) * k;
+        }
+        const dx = (playerState.vx || 0) * dt, dz = (playerState.vz || 0) * dt;
+        if (!isPointBlocked(playerState.pos.x + dx, playerState.pos.z)) playerState.pos.x += dx; else playerState.vx = 0;
+        if (!isPointBlocked(playerState.pos.x, playerState.pos.z + dz)) playerState.pos.z += dz; else playerState.vz = 0;
+        if (isMoving) {
+          if (APP.camMode === 'third') {
+            const targetRot = Math.atan2(dx, dz);
+            let diff = targetRot - playerState.rotY;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            playerState.rotY += diff * Math.min(1, dt * 12);
+          }
+                }
+
+        if (APP.camMode === 'first') {
+          playerState.rotY = APP.camYaw + Math.PI;
+        }
+
+        // Jump & Gravity
+        if ((keys['Space'] || mobileInput.jump) && playerState.onGround && vit.st >= 8 && vit.hp > 0) {
+          vit.st -= 8; vit.wait = 1;
+          playerState.velY = 6.0;
+          const fwd = Math.max(3.4, Math.hypot(playerState.vx || 0, playerState.vz || 0));
+          playerState.vx = Math.sin(playerState.rotY) * fwd; playerState.vz = Math.cos(playerState.rotY) * fwd;
+          playerState.onGround = false;
+          playerState.crouching = false;
+        }
+        mobileInput.jump = false;
+
+        playerState.velY -= 18 * dt;
+        playerState.pos.y += playerState.velY * dt;
+        const ground = b3Ground(playerState.pos.x, playerState.pos.z, playerState.pos.y - playerState.velY * dt);
+        // stick to stairs when walking down
+        if (playerState.pos.y <= ground || playerState.onGround && playerState.velY < 0 && playerState.pos.y - ground < 0.4) {
+          playerState.pos.y = ground;
+          if (!playerState.onGround) playerState.landTime = isMoving ? 0.08 : 0.35;
+          playerState.velY = 0;
+          playerState.onGround = true;
+        }
+
+        updateVitals(dt, isRunning && isMoving);
+        if (playerState.onGround && playerState.velY === 0 && vit.hp <= 0) playerState.crouching = true;
+
+        // Animation state
+        const st = playerState;
+        let turn = Math.atan2(Math.sin(st.rotY - st.lastRot), Math.cos(st.rotY - st.lastRot)) / Math.max(dt, 0.001);
+        st.lastRot = st.rotY;
+        st.landTime -= dt; st.turnTime -= dt;
+        if (!isMoving && st.onGround && Math.abs(turn) > 1.5) st.turnTime = 0.25;
+        let clip = 'idle', rate = 1;
+        if (!st.onGround) clip = st.velY > 2 ? 'jump' : st.velY > -7.5 ? 'air' : 'fall';
+        else if (st.crouching) { clip = isMoving && CLIPS && CLIPS.crouchWalk ? 'crouchWalk' : 'crouch'; }
+        else if (isMoving) { clip = sprint ? 'sprint' : isRunning ? 'run' : 'walk'; rate = sprint ? 1.1 : isRunning ? 1.05 : 1.25; }
+        else if (st.landTime > 0) clip = 'land';
+        else if (st.turnTime > 0) clip = playerMesh.userData.current === 'turnR' || turn < 0 ? 'turnR' : 'turnL';
+        // legs follow the real speed, so starting and stopping ease in and out
+        const v = Math.hypot(st.vx || 0, st.vz || 0);
+        if (st.onGround && !st.crouching && v > 0.25) { clip = v > 4.6 ? 'sprint' : v > 2.3 ? 'run' : 'walk'; rate = clip === 'walk' ? Math.max(0.55, v / 1.6 * 0.95) : Math.max(0.65, v / (clip === 'run' ? 4.6 : 6)); }
+        play(playerMesh, clip, rate);
+        if (playerMesh.userData.mixer) playerMesh.userData.mixer.update(dt);
+        if(vit.swing>0)punchPose(1-vit.swing/0.7);
+
+        playerMesh.position.copy(playerState.pos);
+        playerMesh.rotation.y = playerState.rotY;
+
+        // Camera Positioning + Wall Collision
+        const eyeHeight = playerState.crouching ? 1.15 : 1.58;
+        const target = new THREE.Vector3(playerState.pos.x, playerState.pos.y + eyeHeight, playerState.pos.z);
+
+        if (APP.camMode === 'first') {
+          camera.position.copy(target);
+          const lookX = target.x - Math.sin(APP.camYaw) * Math.cos(APP.camPitch);
+          const lookY = target.y - Math.sin(APP.camPitch);
+          const lookZ = target.z - Math.cos(APP.camYaw) * Math.cos(APP.camPitch);
+          camera.lookAt(lookX, lookY, lookZ);
+        } else {
+          let dist = APP.camDist;
+          const dirX = Math.sin(APP.camYaw) * Math.cos(APP.camPitch);
+          const dirY = Math.sin(APP.camPitch);
+          const dirZ = Math.cos(APP.camYaw) * Math.cos(APP.camPitch);
+
+          // Step-check camera ray so it doesn't clip through walls
+          for (let d = 0.6; d <= APP.camDist; d += 0.4) {
+            const cx = target.x + dirX * d;
+            const cz = target.z + dirZ * d;
+            const cy = target.y + dirY * d;
+            if (cy < 0.35 || isPointBlocked(cx, cz, 0.2, cy)) {
+              dist = Math.max(0.7, d - 0.4);
+              break;
+            }
+          }
+          camera.position.set(target.x + dirX * dist, Math.max(0.4, target.y + dirY * dist), target.z + dirZ * dist);
+          camera.lookAt(target);
+        }
+
+        updateZone();
+      }
+
+      if (window.NET) NET.tick(scene, playerState);
+        renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(animate);
+  })();
+  </script>
+<script>
+if (window.THREE) { const seen = new Set(); THREE.DefaultLoadingManager.onError = u => { if (!seen.has(u)) { seen.add(u); alert('โหลดไฟล์ไม่สำเร็จ: ' + u); } }; }
+</script>
+<style>
+.shop{background:rgba(52,38,50,.93)!important;border-radius:18px!important}
+.shop .pills{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;width:100%}
+.shop .pills button,.shop button.sex{border:1px solid #ffffff55;background:none;color:#fff;border-radius:20px;padding:7px 11px}
+.shop button.on{background:linear-gradient(90deg,#ff8a7a,#d8559b)!important;border-color:transparent!important}
+.shop input[type=range]{accent-color:#ff8aa0}
+.shop button:disabled{opacity:.3}
+</style>
+<style>
+.shop{background:rgba(9,45,92,.94)!important;border:1px solid #5cc8ff66!important;color:#eef8ff}
+.shop button.on,.shop~* .btn-primary,.shop .btn-primary{background:linear-gradient(90deg,#1e8fff,#35c8f5)!important;border-color:transparent!important}
+.shop button{background:#12579c;color:#fff;border:1px solid #5cc8ff66;border-radius:10px}
+.shop input[type=range]{accent-color:#4fd0ff}
+.shop button.on{color:#fff}
+@media (max-width:700px){.shop{max-height:52vh}}
+#view-bar{position:fixed;left:14px;top:45%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:40px;background:rgba(9,45,92,.9);z-index:5;pointer-events:auto}
+#view-bar button{width:46px;height:46px;border-radius:50%;border:2px solid transparent;background:none;cursor:pointer;display:grid;place-items:center;padding:0}
+#view-bar button.on{border-color:#4fd0ff;background:#12579c}
+#view-bar svg{width:25px;height:25px;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:700px){#view-bar{top:30%;left:8px;gap:2px}#view-bar button{width:38px;height:38px}}
+</style>
+<div id="loading">⏳ กำลังโหลดตัวละคร…</div>
+<script src="net.js"></script>
+</body>
+</html>
