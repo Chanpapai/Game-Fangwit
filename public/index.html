@@ -251,6 +251,12 @@
     }
     .m-btn.active { background: var(--brand); border-color: #93c5fd; }
 
+    @media (orientation:portrait) and (max-width:900px){body.playing::after{content:'กรุณาหมุนโทรศัพท์เป็นแนวนอน';position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:#071326;color:#fff;font-size:22px;font-weight:700}}
+    #mobile-controls.layout-edit{pointer-events:auto;background:rgba(2,6,23,.2)}
+    #mobile-controls.layout-edit .touch-look-zone{display:none}
+    #mobile-controls.layout-edit .joystick-zone,#mobile-controls.layout-edit .m-btn{outline:2px dashed #60a5fa}
+    #mobile-controls .mobile-btns{display:contents}
+    #mobile-controls .m-btn{position:absolute}
     /* Settings / Pause Modal */
     #modal-settings {
       position: fixed; inset: 0; z-index: 30;
@@ -283,16 +289,10 @@
 .m-btn.art img{width:100%;height:100%;object-fit:contain;pointer-events:none}
 .m-btn.art:active,.m-btn.art.active{transform:scale(.9);filter:brightness(1.35) drop-shadow(0 0 8px #35c8f5)}
 .m-btn.art.cooling{filter:grayscale(.8) brightness(.6)}
-:root{--bs:1}
-.mobile-btns{grid-template-columns:repeat(3,calc(68px * var(--bs)));justify-items:center;align-items:center}
-.mobile-btns .m-btn{width:calc(60px * var(--bs));height:calc(60px * var(--bs));font-size:calc(11px * var(--bs))}
-.mobile-btns .m-btn.art{width:calc(68px * var(--bs));height:calc(68px * var(--bs))}
-#mobile-controls .joystick-zone{width:calc(132px * var(--bs));height:calc(132px * var(--bs));left:calc(18px + env(safe-area-inset-left,0px));bottom:calc(min(260px,40vw) * .19 + 16px + env(safe-area-inset-bottom,0px))}
-#mobile-controls .joystick-knob{width:calc(52px * var(--bs));height:calc(52px * var(--bs));margin:calc(-26px * var(--bs)) 0 0 calc(-26px * var(--bs))}
 #screen-game{z-index:13}
+#modal-settings.editing{pointer-events:none;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}#modal-settings.editing .modal-card{pointer-events:auto;max-width:300px}
+body:has(#modal-settings.editing) #screen-game{z-index:10}
 #modal-settings .modal-card{max-height:94vh;max-height:94dvh;overflow:auto}
-#rotate{position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;background:#0a2d5c;color:#fff;font-size:20px;font-weight:700;line-height:1.7}
-@media (orientation:portrait) and (pointer:coarse){#rotate{display:flex}}
 .start-logo{display:block;max-width:100%;max-height:min(110px,18vh);margin:0 auto 6px}
 #screen-start{overflow:auto;align-items:flex-start}#screen-start .start-card{margin:auto}
 #loading{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:50;display:none;padding:10px 18px;border-radius:20px;background:#0a2d5cee;color:#fff;font-weight:700;white-space:nowrap;pointer-events:none}
@@ -465,13 +465,20 @@
       </div>
 
       <div class="modal-row">
-        <span style="font-size:14px;">ขนาดปุ่ม <b id="size-num">100%</b></span>
-        <input id="size-slider" type="range" min="70" max="140" step="5" value="100" style="width:150px;" />
-      </div>
-
-      <div class="modal-row">
         <span style="font-size:14px;">แสดงปุ่มควบคุมบนหน้าจอ (มือถือ)</span>
         <button id="btn-toggle-touch" class="btn btn-secondary btn-sm">ปิดอยู่</button>
+      </div>
+      <div class="field-group">
+        <button id="btn-edit-controls" class="btn btn-primary">จัดตำแหน่ง / ปรับขนาดปุ่ม</button>
+        <div id="control-editor" style="display:none;flex-direction:column;gap:9px;padding:12px;background:#0b1730;border-radius:10px">
+          <small>เลือกปุ่มเพื่อปรับขนาด หรือเปิดโหมดจัดตำแหน่งแล้วลากปุ่มบนหน้าจอ</small>
+          <select id="control-select" style="width:100%">
+            <option value="joystick-zone">จอยสติ๊ก</option><option value="m-btn-punch">ต่อย</option><option value="m-btn-run">วิ่ง</option><option value="m-btn-jump">กระโดด</option><option value="m-btn-crouch">หมอบ</option><option value="m-btn-cam">กล้อง</option>
+          </select>
+          <label>ขนาด: <span id="control-size-label">60</span> px</label>
+          <input id="control-size" type="range" min="42" max="150" value="60">
+          <div style="display:flex;gap:8px"><button id="btn-save-controls" class="btn btn-primary">บันทึก</button><button id="btn-reset-controls" class="btn btn-secondary">คืนค่า</button></div>
+        </div>
       </div>
 
       <hr style="border:none; border-top:1px solid var(--border); margin:4px 0;">
@@ -1141,7 +1148,7 @@
 
     // HP / Stamina / Punch
     const vit={ar:0,hp:100,st:100,wait:0,cool:0,swing:0,tired:false};
-    function punch(){ if(APP.mode!=='game'||APP.paused||vit.cool>0||vit.hp<=0||vit.st<10)return; vit.st-=10;vit.wait=1;vit.cool=0.75;vit.swing=0.7;
+    function punch(){ if(APP.mode!=='game'||APP.paused||vit.cool>0||vit.hp<=0||vit.st<6)return; vit.st-=6;vit.wait=1;vit.cool=0.75;vit.swing=0.7;
       if(window.NET)NET.hit(); }
     window.armor=n=>{vit.ar=Math.max(0,Math.min(100,n));};
     function flash(){const f=document.getElementById('hurt');f.style.opacity=0.45;setTimeout(()=>f.style.opacity=0,180);}
@@ -1173,7 +1180,7 @@
       if(vit.st<=0)vit.tired=true; if(vit.st>25)vit.tired=false;
       for(const k of ['hp','st']){document.getElementById(k+'-fill').style.width=(100-vit[k])+'%';document.getElementById(k+'-num').textContent=Math.ceil(vit[k]);}
       document.getElementById('ar-row').hidden=!vit.ar;document.getElementById('ar-num').textContent=vit.ar;
-      document.getElementById('m-btn-punch').classList.toggle('cooling',vit.cool>0||vit.st<10||vit.hp<=0);
+      document.getElementById('m-btn-punch').classList.toggle('cooling',vit.cool>0||vit.st<6||vit.hp<=0);
       document.getElementById('m-btn-jump').classList.toggle('cooling',vit.st<8||vit.hp<=0);
       document.getElementById('m-btn-run').classList.toggle('cooling',vit.tired||vit.hp<=0);
     }
@@ -1199,6 +1206,9 @@
 
     function setScreen(name) {
       APP.mode = name;
+      document.body.classList.toggle('playing',name==='game');
+      if(name==='game'){try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});}catch(e){} try{if(document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});}catch(e){}}
+      else{try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}catch(e){}}
       Object.entries(screens).forEach(([k, el]) => el.classList.toggle('active', k === name));
       mobileControlsEl.classList.toggle('active', name === 'game' && APP.showTouchControls);
       if (window.NET) { NET.setActive(name === 'game'); NET.setMap(MAP); }
@@ -1406,6 +1416,68 @@
       document.getElementById('btn-toggle-hud').textContent = APP.hudHidden ? 'แสดง HUD' : 'ซ่อน HUD';
     }
     const settingsModal = document.getElementById('modal-settings');
+    const controlsRoot=document.getElementById('mobile-controls');
+    const controlEditor=document.getElementById('control-editor');
+    const controlSelect=document.getElementById('control-select');
+    const controlSize=document.getElementById('control-size');
+    const controlSizeLabel=document.getElementById('control-size-label');
+    const controlDefaults={
+      'joystick-zone':{left:18,bottom:70,size:132},
+      'm-btn-punch':{right:18,bottom:162,size:60},
+      'm-btn-run':{right:88,bottom:162,size:60},
+      'm-btn-jump':{right:18,bottom:92,size:60},
+      'm-btn-crouch':{right:88,bottom:92,size:60},
+      'm-btn-cam':{right:158,bottom:92,size:60}
+    };
+    let controlLayout={};
+    try{controlLayout=JSON.parse(localStorage.getItem('fangwit_touch_layout_v1')||'{}')||{};}catch(e){controlLayout={};}
+    function applyControlLayout(){
+      Object.keys(controlDefaults).forEach(id=>{
+        const el=document.getElementById(id),v={...controlDefaults[id],...(controlLayout[id]||{})};
+        el.style.position='absolute';el.style.left=v.left==null?'':v.left+'px';
+        el.style.right=v.left==null?v.right+'px':'';el.style.bottom=v.bottom+'px';
+        el.style.width=v.size+'px';el.style.height=v.size+'px';
+        if(id!=='joystick-zone')el.style.fontSize=Math.max(10,v.size*.18)+'px';
+      });
+    }
+    applyControlLayout();
+    function refreshControlSize(){const id=controlSelect.value,v={...controlDefaults[id],...(controlLayout[id]||{})};controlSize.value=v.size;controlSizeLabel.textContent=v.size;}
+    controlSelect.addEventListener('change',refreshControlSize);
+    controlSize.addEventListener('input',()=>{
+      const id=controlSelect.value,v={...controlDefaults[id],...(controlLayout[id]||{})};
+      v.size=Number(controlSize.value);controlLayout[id]=v;controlSizeLabel.textContent=v.size;applyControlLayout();
+    });
+    let layoutEditing=false;
+    document.getElementById('btn-edit-controls').addEventListener('click',()=>{
+      layoutEditing=!layoutEditing;controlsRoot.classList.toggle('layout-edit',layoutEditing);settingsModal.classList.toggle('editing',layoutEditing);
+      controlEditor.style.display=layoutEditing?'flex':'none';
+      document.getElementById('btn-edit-controls').textContent=layoutEditing?'เสร็จสิ้นการจัดปุ่ม':'จัดตำแหน่ง / ปรับขนาดปุ่ม';
+      if(layoutEditing){APP.paused=true;mobileControlsEl.classList.add('active');}
+      else{APP.paused=false;settingsModal.classList.remove('active');}
+    });
+    document.getElementById('btn-save-controls').addEventListener('click',()=>{
+      try{localStorage.setItem('fangwit_touch_layout_v1',JSON.stringify(controlLayout));}catch(e){}
+    });
+    document.getElementById('btn-reset-controls').addEventListener('click',()=>{
+      controlLayout={};applyControlLayout();refreshControlSize();
+    });
+    Object.keys(controlDefaults).forEach(id=>{
+      const el=document.getElementById(id);let drag=null;
+      el.addEventListener('pointerdown',e=>{
+        if(!layoutEditing)return;e.preventDefault();e.stopImmediatePropagation();
+        const rect=el.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,left:rect.left,bottom:innerHeight-rect.bottom};
+        el.setPointerCapture(e.pointerId);
+      },true);
+      el.addEventListener('pointermove',e=>{
+        if(!drag||!layoutEditing)return;
+        const left=Math.max(0,Math.min(innerWidth-el.offsetWidth,drag.left+e.clientX-drag.x));
+        const bottom=Math.max(0,Math.min(innerHeight-el.offsetHeight,drag.bottom-(e.clientY-drag.y)));
+        const v={...(controlLayout[id]||controlDefaults[id]),left,bottom};delete v.right;controlLayout[id]=v;
+        el.style.left=left+'px';el.style.right='';el.style.bottom=bottom+'px';
+      });
+      const end=()=>{drag=null;};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+    });
+    refreshControlSize();
     function toggleSettingsModal() {
       APP.paused = !APP.paused;
       settingsModal.classList.toggle('active', APP.paused);
@@ -1419,25 +1491,6 @@
     document.getElementById('sens-slider').addEventListener('input', (e) => {
       APP.sensitivity = parseFloat(e.target.value);
     });
-    // ขนาดปุ่ม (จำไว้ในเครื่อง)
-    const sizeSlider = document.getElementById('size-slider');
-    function setButtonSize(v) {
-      v = Math.max(70, Math.min(140, Number(v) || 100));
-      sizeSlider.value = v; document.getElementById('size-num').textContent = v + '%';
-      document.documentElement.style.setProperty('--bs', v / 100);
-      try { localStorage.setItem('fw_btn_size', v); } catch (e) {}
-    }
-    let savedSize; try { savedSize = localStorage.getItem('fw_btn_size'); } catch (e) {}
-    setButtonSize(savedSize);
-    sizeSlider.addEventListener('input', e => setButtonSize(e.target.value));
-
-    // มือถือ: เต็มจอ + ล็อกแนวนอน (เบราว์เซอร์ยอมเฉพาะตอนผู้ใช้แตะจอ)
-    if (matchMedia('(pointer:coarse)').matches) document.addEventListener('click', e => {
-      const el = document.documentElement, go = el.requestFullscreen || el.webkitRequestFullscreen;
-      if (!go || document.fullscreenElement || document.webkitFullscreenElement || e.target.closest('input,form')) return;
-      Promise.resolve(go.call(el)).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
-    }, true);
-
     const btnTouchToggle = document.getElementById('btn-toggle-touch');
     btnTouchToggle.textContent = APP.showTouchControls ? 'เปิดอยู่' : 'ปิดอยู่';
     btnTouchToggle.addEventListener('click', () => {
@@ -1689,7 +1742,6 @@ if (window.THREE) { const seen = new Set(); THREE.DefaultLoadingManager.onError 
 #view-bar svg{width:25px;height:25px;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 @media (max-width:700px){#view-bar{top:30%;left:8px;gap:2px}#view-bar button{width:38px;height:38px}}
 </style>
-<div id="rotate"><div><div style="font-size:56px">📱↻</div>หมุนเครื่องเป็นแนวนอนเพื่อเล่น<br><small>ถ้าจอไม่หมุน ให้ปิดล็อกการหมุนหน้าจอ</small></div></div>
 <div id="loading">⏳ กำลังโหลดตัวละคร…</div>
 <script src="net.js"></script>
 </body>
