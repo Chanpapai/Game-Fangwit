@@ -1725,5 +1725,29 @@ if (window.THREE) { const seen = new Set(); THREE.DefaultLoadingManager.onError 
 </style>
 <div id="loading">⏳ กำลังโหลดตัวละคร…</div>
 <script src="net.js"></script>
+<script>
+/* UI safety fallback: keep the in-game menu usable even if another game script fails. */
+(function(){
+  const open=document.getElementById('btn-open-settings');
+  const close=document.getElementById('btn-close-settings');
+  const modal=document.getElementById('modal-settings');
+  const game=document.getElementById('screen-game');
+  const hud=document.getElementById('btn-toggle-hud');
+  if(open&&modal) open.addEventListener('click',function(e){
+    e.preventDefault();e.stopImmediatePropagation();
+    modal.classList.add('active');if(window.APP)window.APP.paused=true;
+  },true);
+  if(close&&modal) close.addEventListener('click',function(e){
+    e.preventDefault();e.stopImmediatePropagation();
+    modal.classList.remove('active');if(window.APP)window.APP.paused=false;
+  },true);
+  if(hud&&game) hud.addEventListener('click',function(e){
+    e.preventDefault();e.stopImmediatePropagation();
+    const hidden=!game.classList.contains('hud-hidden');
+    game.classList.toggle('hud-hidden',hidden);
+    hud.textContent=hidden?'แสดง HUD':'ซ่อน HUD';
+  },true);
+})();
+</script>
 </body>
 </html>
