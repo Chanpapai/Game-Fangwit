@@ -15,7 +15,8 @@ const flat=(x0,x1,z0,z1,y,c)=>box(x0,x1,y-.04,y,z0,z1,c);
 const floor=(x0,x1,z0,z1,y)=>surf.push({x0,x1,z0,z1,h:()=>y});
 const NOISE=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,128,128);let n=7;const r=()=>(n=(n*16807)%2147483647)/2147483647;for(let i=0;i<2200;i++){const v=200+r()*55|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(r()*128,r()*128,2,2)}return c})();
 function tex(rx,ry){const t=new T.CanvasTexture(NOISE);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=4;return t}
-function strip(a,b,w,y,c){const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),m=new T.Mesh(new T.BoxGeometry(len,.04,w,Math.ceil(len/1.2),1,Math.ceil(w/2)),new T.MeshLambertMaterial({color:c,map:w>1?tex(len/4,w/4):null}));m.position.set((a[0]+b[0])/2,y,(a[1]+b[1])/2);m.rotation.y=-Math.atan2(dz,dx);m.receiveShadow=true;m.userData.drape=true;groups[G].add(m);return m}
+const paths=[],treeSpots=[];
+function strip(a,b,w,y,c){if(G=='school_pathways'||(G=='school_road'&&w>1))paths.push({a,b,w});const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),m=new T.Mesh(new T.BoxGeometry(len,.04,w,Math.ceil(len/1.2),1,Math.ceil(w/2)),new T.MeshLambertMaterial({color:c,map:w>1?tex(len/4,w/4):null}));m.position.set((a[0]+b[0])/2,y,(a[1]+b[1])/2);m.rotation.y=-Math.atan2(dz,dx);m.receiveShadow=true;m.userData.drape=true;groups[G].add(m);return m}
 function disc(x,z,r,y,c){const m=new T.Mesh(new T.CylinderGeometry(r,r,.04,16),new T.MeshLambertMaterial({color:c}));m.position.set(x,y,z);m.receiveShadow=true;groups[G].add(m)}
 function label(text,x,y,z,w,ry=0,bg='#14285a'){const c=document.createElement('canvas');c.width=512;c.height=96;const g=c.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,512,96);g.fillStyle='#ffe9a8';g.font='bold 48px sans-serif';g.textAlign='center';g.fillText(text,256,64,496);const m=new T.Mesh(new T.PlaneGeometry(w,w*.1875),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),side:T.DoubleSide}));m.position.set(x,y,z);m.rotation.y=ry;scene.add(m)}
 
@@ -204,7 +205,7 @@ canopy(22,zf(22)-9.5,58,zf(58)-9.5,5);
 {const fx=z=>X(665)-(z-Z(520))*(X(665)-X(570))/(Z(995)-Z(520));canopy(fx(14)-4.3,14,fx(46)-4.3,46,5.6)}
 G='trees';
 const tg=new T.CylinderGeometry(.25,.4,3,6),lg=new T.IcosahedronGeometry(2.2,0),tm=new T.MeshLambertMaterial({color:0x6b4a2b}),lm=[0x3f7a32,0x2f6329,0x558b36].map(color=>new T.MeshLambertMaterial({color,flatShading:true}));
-[[20,560],[60,555],[110,560],[30,620],[90,625],[140,590],[190,560],[215,575],[260,565],[345,610],[355,680],[405,697],[430,695],[460,698],[500,697],[530,695],[560,690],[570,640],[615,620],[612,680],[600,750],[30,700],[30,760],[35,830],[30,900],[35,980],[40,1050],[440,752],[90,742],[130,738],[560,880],[545,990],[640,540],[410,520],[500,530],[580,550],[130,500],[240,490],[330,495]].forEach(([p,q],i)=>{const x=X(p),z=Z(q),t=new T.Mesh(tg,tm),l=new T.Mesh(lg,lm[i%3]);t.position.set(x,1.5,z);l.position.set(x,4,z);l.scale.setScalar(.8+i%4*.15);t.castShadow=l.castShadow=true;groups.trees.add(t,l);col.push({x0:x-.3,x1:x+.3,z0:z-.3,z1:z+.3,y0:0,y1:3})});
+[[20,560],[60,555],[110,560],[30,620],[90,625],[140,590],[190,560],[215,575],[260,565],[345,610],[355,680],[405,697],[430,695],[460,698],[500,697],[530,695],[560,690],[570,640],[615,620],[612,680],[600,750],[30,700],[30,760],[35,830],[30,900],[35,980],[40,1050],[440,752],[90,742],[130,738],[560,880],[545,990],[640,540],[410,520],[500,530],[580,550],[130,500],[240,490],[330,495]].forEach(([p,q],i)=>{const x=X(p),z=Z(q);treeSpots.push([x,z]);const t=new T.Mesh(tg,tm),l=new T.Mesh(lg,lm[i%3]);t.position.set(x,1.5,z);l.position.set(x,4,z);l.scale.setScalar(.8+i%4*.15);t.castShadow=l.castShadow=true;groups.trees.add(t,l);col.push({x0:x-.3,x1:x+.3,z0:z-.3,z1:z+.3,y0:0,y1:3})});
 G='environment';{const xs=[-140,-112,-84,-56,-28,18,46,92,120];xs.forEach(x=>{const z=zf(x)+3;box(x-.17,x+.17,0,10,z-.17,z+.17,0x9b9b93,true);box(x-.06,x+.06,9.4,9.52,z-1,z+1,0x555555)});for(let i=1;i<xs.length;i++)[-.8,0,.8].forEach(o=>strip([xs[i-1],zf(xs[i-1])+3+o],[xs[i],zf(xs[i])+3+o],.04,9.55,0x222222))}
 
 /* รวมกล่องเป็น InstancedMesh */
@@ -225,6 +226,8 @@ scene.updateMatrixWorld(true);
  {const g=new T.Mesh(new T.BoxGeometry(6.6,RH,6.2),new T.MeshLambertMaterial({color:0xb9b3a8}));g.position.set(-15.3,RH/2-.04,77.1);g.receiveShadow=true;scene.add(g)}
  /* กำแพงกันดินรอบลานหลวงปู่ฝาง */
  const w=new T.Mesh(new T.BoxGeometry(10.2,RH,17),new T.MeshLambertMaterial({color:0xb9b3a8}));w.position.set(5.5,RH/2-.04,64.5);w.receiveShadow=true;scene.add(w)}
+const flats=[];for(const k in batch)if(!k.startsWith('school_ground'))batch[k].forEach(b=>{if(b[3]-b[2]<.05&&b[1]-b[0]>1.5)flats.push(b)});
+if(window.decorateMap)decorateMap({root:scene,groups,col,surf,fences,doors,paths,trees:treeSpots,flats,hAt});
 const defaults={};doors.forEach(d=>defaults[d.id]=d.open);
 function setDoor(id,open){const d=doors.find(d=>d.id===id);if(!d||d.open===open)return;d.open=open;
  if(d.seg){if(open){const i=fences.indexOf(d.seg);if(i>=0)fences.splice(i,1)}else fences.push(d.seg)}
