@@ -460,6 +460,7 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="map.js"></script>
   <script>
   (function () {
     'use strict';
@@ -616,540 +617,8 @@
       return tex;
     }
 
-    // ==================== 4. SCHOOL MAP & COLLISION ====================
-    var B3 = { cx: 0, cz: 0, solids: [], floors: [] };
-    const colliders = []; // {minX, maxX, minZ, maxZ, maxY}
-    const zones = []; // {name, x, z, r}
-
-    function addCollider(x, z, w, d, maxY = 12) {
-      colliders.push({
-        minX: x - w / 2, maxX: x + w / 2,
-        minZ: z - d / 2, maxZ: z + d / 2,
-        maxY
-      });
-    }
-
-    function addLabelSign(text, x, y, z, rotY = 0, w = 7.5, h = 1.8) {
-      const tex = makeTextTexture(
-        [{ text, font: 'bold 34px "Noto Sans Thai", sans-serif' }],
-        'rgba(15, 23, 42, 0.9)', '#fbbf24', 512, 128, '#2563eb'
-      );
-      const mesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(w, h),
-        new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })
-      );
-      mesh.position.set(x, y, z);
-      mesh.rotation.y = rotY;
-      scene.add(mesh);
-    }
-
-    function buildSchoolWorld() {
-      // Ground grass
-      const ground = new THREE.Mesh(
-        new THREE.PlaneGeometry(260, 220),
-        new THREE.MeshLambertMaterial({ color: 0x6f9a4a })
-      );
-      ground.rotation.x = -Math.PI / 2;
-      ground.receiveShadow = true;
-      scene.add(ground);
-
-      // Maliwan Road (ถนนมะลิวัลย์) along Z = +77
-      const roadMat = new THREE.MeshLambertMaterial({ color: 0x3f434a });
-      const maliwanRoad = new THREE.Mesh(new THREE.PlaneGeometry(240, 14), roadMat);
-      maliwanRoad.rotation.x = -Math.PI / 2;
-      maliwanRoad.position.set(0, 0.02, 77);
-      maliwanRoad.receiveShadow = true;
-      scene.add(maliwanRoad);
-
-      // Road dashed yellow center line
-      const dashMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-      for (let x = -110; x <= 110; x += 10) {
-        const dash = new THREE.Mesh(new THREE.PlaneGeometry(5, 0.28), dashMat);
-        dash.rotation.x = -Math.PI / 2;
-        dash.position.set(x, 0.03, 77);
-        scene.add(dash);
-      }
-
-      // Red-white curb along school front (Z = 69.5)
-      for (let x = -96; x < 96; x += 3) {
-        if (x >= 17 && x <= 27) continue; // Gate 1 opening
-        const isRed = Math.floor((x + 96) / 3) % 2 === 0;
-        const curb = new THREE.Mesh(
-          new THREE.BoxGeometry(3, 0.25, 0.9),
-          new THREE.MeshLambertMaterial({ color: isRed ? 0xdc2626 : 0xf8fafc })
-        );
-        curb.position.set(x + 1.5, 0.12, 69.5);
-        scene.add(curb);
-      }
-
-      // Internal Campus Roads (Gray asphalt paths matching school_map.jpg)
-      const asphalt = (() => {
-        const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-        g.fillStyle = '#4a4d52'; g.fillRect(0, 0, 128, 128);
-        for (let i = 0; i < 2200; i++) { const v = 45 + Math.random() * 75 | 0; g.fillStyle = `rgb(${v},${v},${v+4})`; g.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); }
-        return c;
-      })();
-      function flat(x, z, w, d, y, mat) {
-        const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
-        p.rotation.x = -Math.PI / 2; p.position.set(x, y, z); p.receiveShadow = true; scene.add(p);
-      }
-      // sidewalks sit below every road, so junctions stay open
-      function addPath(x, z, w, d, color) {
-        const paved = color === 0xcbd5e1, t = new THREE.CanvasTexture(asphalt);
-        t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / 5, d / 5);
-        flat(x, z, w + 2.6, d + 2.6, 0.012, new THREE.MeshLambertMaterial({ color: 0xc9bfae }));
-        flat(x, z, w + 0.4, d + 0.4, 0.018, new THREE.MeshLambertMaterial({ color: 0xe7e5e4 }));
-        flat(x, z, w, d, paved ? 0.028 : 0.025, new THREE.MeshLambertMaterial(paved ? { color } : { map: t }));
-      }
-
-      // Main entrance road from Gate 1 (X=22, Z=68) going north
-      addPath(22, 34, 8, 68, 0x64748b);
-      // Horizontal central avenue (Z=34)
-      addPath(-10, 34, 145, 7, 0x64748b);
-      // North avenue behind Bldg 1 & 2 (Z=-22)
-      addPath(-18, -22, 130, 6, 0x64748b);
-      // Left road to Gate 2 & Teacher Houses (X=-48)
-      addPath(-48, -12, 6, 94, 0x64748b);
-      // Back-left diagonal/outer road for Teacher Houses A1-A8
-      addPath(-68, -42, 48, 5, 0x64748b);
-      // Flagpole Assembly Courtyard (ลานหน้าเสาธง)
-      addPath(62, 42, 28, 22, 0xcbd5e1);
-
-      // ==================== FRONT GATE & SIGN (FROM STREET VIEW) ====================
-      // Blue-and-white perimeter fence along Z = 68
-      function addFenceSegment(x1, x2, z) {
-        const len = Math.abs(x2 - x1);
-        const cx = (x1 + x2) / 2;
-        const baseWall = new THREE.Mesh(
-          new THREE.BoxGeometry(len, 1.1, 0.45),
-          new THREE.MeshLambertMaterial({ color: 0xf1f5f9 })
-        );
-        baseWall.position.set(cx, 0.55, z);
-        scene.add(baseWall);
-
-        const rail = new THREE.Mesh(
-          new THREE.BoxGeometry(len, 0.18, 0.2),
-          new THREE.MeshLambertMaterial({ color: 0x1d4ed8 })
-        );
-        rail.position.set(cx, 2.0, z);
-        scene.add(rail);
-
-        for (let px = Math.min(x1, x2); px <= Math.max(x1, x2); px += 5) {
-          const pillar = new THREE.Mesh(
-            new THREE.BoxGeometry(0.55, 2.3, 0.55),
-            new THREE.MeshLambertMaterial({ color: 0x1d4ed8 })
-          );
-          pillar.position.set(px, 1.15, z);
-          scene.add(pillar);
-        }
-        addCollider(cx, z, len, 0.8, 3);
-      }
-      addFenceSegment(-95, 16.5, 68);
-      addFenceSegment(42, 95, 68);
-
-      // Main School Sign: "โรงเรียนฝางวิทยายน / FANGWITTAYAYON SCHOOL" (X=27.5..42, Z=68)
-      const signGroup = new THREE.Group();
-      signGroup.position.set(34.5, 0, 68);
-      const signBoard = new THREE.Mesh(
-        new THREE.BoxGeometry(13.5, 3.0, 0.9),
-        new THREE.MeshLambertMaterial({ color: 0x0f172a })
-      );
-      signBoard.position.y = 1.8;
-      signGroup.add(signBoard);
-
-      const signTex = makeTextTexture([
-        { text: 'โรงเรียนฝางวิทยายน', font: 'bold 54px "Noto Sans Thai", sans-serif' },
-        { text: 'FANGWITTAYAYON SCHOOL', font: 'bold 26px sans-serif' }
-      ], '#0f172a', '#fbbf24', 768, 192, '#1d4ed8');
-      const signFront = new THREE.Mesh(
-        new THREE.PlaneGeometry(13.0, 2.7),
-        new THREE.MeshBasicMaterial({ map: signTex })
-      );
-      signFront.position.set(0, 1.8, 0.46);
-      signGroup.add(signFront);
-
-      // Blue Pillars flanking the sign
-      [-7.1, 7.1].forEach(px => {
-        const pil = new THREE.Mesh(
-          new THREE.BoxGeometry(1.1, 4.0, 1.1),
-          new THREE.MeshLambertMaterial({ color: 0x1d4ed8 })
-        );
-        pil.position.set(px, 2.0, 0);
-        signGroup.add(pil);
-      });
-
-      // Traditional Thai-style red/orange roof canopy behind/above the sign
-      const canopy = new THREE.Mesh(
-        new THREE.ConeGeometry(5.5, 1.8, 4),
-        new THREE.MeshLambertMaterial({ color: 0xb91c1c })
-      );
-      canopy.rotation.y = Math.PI / 4;
-      canopy.scale.set(1.8, 1, 0.7);
-      canopy.position.set(0, 4.4, -0.5);
-      signGroup.add(canopy);
-
-      scene.add(signGroup);
-      addCollider(34.5, 68, 15, 1.5, 5);
-
-      // Gate 1 (ประตู 1) open sliding gate
-      const gateFrame = new THREE.Mesh(
-        new THREE.BoxGeometry(0.4, 2.2, 4.5),
-        new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
-      );
-      gateFrame.position.set(16.8, 1.1, 65.5);
-      scene.add(gateFrame);
-      addLabelSign('ประตู 1 (ทางเข้าหลัก)', 22, 4.3, 68, 0, 6.5, 1.4);
-
-      // Covered Walkway inside Gate 1
-      const walkwayRoof = new THREE.Mesh(
-        new THREE.BoxGeometry(3.2, 0.2, 22),
-        new THREE.MeshLambertMaterial({ color: 0x1e40af })
-      );
-      walkwayRoof.position.set(17.5, 3.1, 56);
-      scene.add(walkwayRoof);
-
-      // ==================== HELPER TO BUILD BUILDINGS ====================
-// ---- architecture ----
-      const lam = (c, map) => new THREE.MeshLambertMaterial({ color: c, map: map || null });
-      function box(parent, w, h, d, mat, x, y, z) {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-        m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m;
-      }
-      function facade(color, bays, floors, door) {
-        const c = document.createElement('canvas'); c.width = 512; c.height = 256;
-        const g = c.getContext('2d'), fh = 256 / floors, bw = 512 / bays;
-        g.fillStyle = '#' + new THREE.Color(color).getHexString(); g.fillRect(0, 0, 512, 256);
-        for (let f = 0; f < floors; f++) for (let i = 0; i < bays; i++) {
-          const x = i * bw + bw * 0.18, y = f * fh + fh * 0.22, isDoor = door && f === floors - 1 && i === Math.floor(bays / 2);
-          const w = bw * 0.64, h = isDoor ? fh * 0.78 : fh * 0.5;
-          g.fillStyle = '#f8fafc'; g.fillRect(x - 3, y - 3, w + 6, h + 6);
-          g.fillStyle = isDoor ? '#6b4226' : '#35566e'; g.fillRect(x, y, w, h);
-          g.fillStyle = '#cbd5e1'; g.fillRect(x + w / 2 - 1, y, 2, h);
-        }
-        g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 244, 512, 12);
-        return new THREE.CanvasTexture(c);
-      }
-      function roofMesh(w, d, h, color, gable) {
-        const a = w / 2 + 0.7, b = d / 2 + 0.7, r = gable ? a : Math.max(0, a - b);
-        const A = [-a,0,b], B = [a,0,b], C = [a,0,-b], D = [-a,0,-b], E = [-r,h,0], F = [r,h,0];
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.Float32BufferAttribute([A,B,F, A,F,E, C,D,E, C,E,F, B,C,F, D,A,E].flat(), 3));
-        g.computeVertexNormals();
-        const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
-        m.castShadow = true; return m;
-      }
-      // อาคาร ๓ — local x: ซ้าย→ขวา (มองจากสนาม), local z: +ด้านหน้า
-      function building3(cx,cz){
-        const g=new THREE.Group(); g.name='Building_03'; g.position.set(cx,0,cz); g.rotation.y=Math.PI/2; scene.add(g);
-        const H=3.4, F=4.5, B=-4.5, R=2, E=20;   // floor height, front, back, room front wall, half length
-        const M=c=>new THREE.MeshLambertMaterial({color:c}), cream=M(0xf1ecd8), blue=M(0x9fc3e6), floor=M(0xc9c4b8), wood=M(0xa8432a), rail=M(0x6f7c88);
-        const glass=new THREE.MeshLambertMaterial({color:0x6fa8c8,transparent:true,opacity:0.45});
-        const groups=[1,2,3].map(n=>{const f=new THREE.Group();f.name='Floor_0'+n;g.add(f);return f;});
-        const solids=B3.solids, floors=B3.floors; B3.cx=cx; B3.cz=cz;
-        const mesh=(p,m,x1,x2,y1,y2,z1,z2,name)=>{const o=box(p,x2-x1,y2-y1,z2-z1,m,(x1+x2)/2,(y1+y2)/2,(z1+z2)/2);if(name)o.name=name;return o;};
-        const wall=(p,m,x1,x2,y1,y2,z1,z2,name)=>{mesh(p,m,x1,x2,y1,y2,z1,z2,name);solids.push({x1,x2,y1,y2,z1,z2});};
-        const slab=(p,x1,x2,z1,z2,y)=>{mesh(p,floor,x1,x2,y-0.15,y+0.02,z1,z2);floors.push({x1,x2,z1,z2,y:()=>y});solids.push({x1,x2,z1,z2,y1:y-0.15,y2:y,cam:true});};
-        const wells=[-14,10];
-        let rooms=0, doors=0;
-        // room front wall with open doorways; door leaves are swung into the room
-        const front=(p,y,x1,x2,holes,name)=>{let x=x1;
-          for(const h of holes){wall(p,cream,x,h-0.6,y,y+H-0.15,R-0.1,R+0.1);
-            mesh(p,cream,h-0.6,h+0.6,y+2.3,y+H-0.15,R-0.1,R+0.1);
-            mesh(p,wood,h-0.64,h-0.56,y,y+2.3,R-1.1,R-0.1,'Door_'+(++doors));x=h+0.6;}
-          wall(p,cream,x,x2,y,y+H-0.15,R-0.1,R+0.1);
-          if(holes.length>1) mesh(p,glass,holes[0]+0.9,holes[1]-0.9,y+1,y+2.2,R-0.13,R+0.13,'Window');
-          p.children[p.children.length-1].userData.room=name;};
-        const room=(p,y,x1,x2,two,kind='Classroom')=>{const w=x2-x1;
-          front(p,y,x1,x2,two?[x1+Math.min(1,w/4),x2-Math.min(1,w/4)]:[(x1+x2)/2],kind+'_'+(++rooms));
-          wall(p,cream,x1-0.08,x1+0.08,y,y+H-0.15,B,R);wall(p,cream,x2-0.08,x2+0.08,y,y+H-0.15,B,R);
-          wall(p,cream,x1,x2,y,y+H-0.15,B,B+0.2);
-          mesh(p,glass,x1+0.5,x2-0.5,y+1,y+2.2,B-0.03,B+0.23,'Window');};
-        // floor 1: open underfloor both ends, 5 single rooms, 1 large room
-        floors.push({x1:-E,x2:E,z1:B,z2:F,y:()=>0}); mesh(groups[0],floor,-E,E,0,0.04,B,F,'Corridor_Front');
-        for(let i=0;i<5;i++) room(groups[0],0,-10+i*2.8,-7.2+i*2.8,false,'Room_F1');
-        room(groups[0],0,4,10,true,'BigRoom');
-        // floor 2: WC girls, 1 room, stair, 4 rooms, stair, 1 room, WC boys
-        const y2=H, y3=H*2;
-        for(const [y,p] of [[y2,groups[1]],[y3,groups[2]]]){
-          slab(p,-E,E,R,F,y); slab(p,-E,-14,B,R,y); slab(p,-10,10,B,R,y); slab(p,14,E,B,R,y);
-          mesh(p,blue,-E,E,y-0.45,y,F-0.05,F+0.2);
-          wall(p,cream,-E,E,y,y+0.9,F-0.15,F); mesh(p,rail,-E,E,y+1.05,y+1.12,F-0.12,F-0.04);
-          for(let i=0;i<4;i++) room(p,y,-10+i*5,-5+i*5,true);
-        }
-        room(groups[1],y2,-18,-14,true); room(groups[1],y2,14,18,true);
-        room(groups[1],y2,-20,-18,false,'Toilet_Female'); room(groups[1],y2,18,20,false,'Toilet_Male');
-        const sign=(t,x,y)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(t.length>5?3.6:1.4,0.5),new THREE.MeshBasicMaterial({map:makeTextTexture([t],'#9fc3e6','#14306b',512,100)}));o.position.set(x,y,R+0.12);g.add(o);return o;};
-        sign('หญิง',-19,y2+2.65); sign('ชาย',19,y2+2.65);
-        // floor 3: glass double doors (open) at both corridor ends, railed end decks
-        for(const x of [-14,14]){
-          wall(groups[2],cream,x-0.08,x+0.08,y3,y3+H-0.15,R,R+0.3); wall(groups[2],cream,x-0.08,x+0.08,y3,y3+H-0.15,F-0.45,F-0.15);
-          mesh(groups[2],cream,x-0.08,x+0.08,y3+2.3,y3+H-0.15,R,F,'GlassDoor_Frame');
-          for(const z of [R+0.32,F-0.51]) mesh(groups[2],glass,x-(x<0?0:0.9),x+(x<0?0.9:0),y3,y3+2.3,z,z+0.04,'Door_Glass');
-          const end=x<0?-E:E; wall(groups[2],cream,end-0.08,end+0.08,y3,y3+0.9,B,F);
-          wall(groups[2],cream,Math.min(x,end),Math.max(x,end),y3,y3+0.9,B,B+0.15);
-        }
-        // U stairs: flight A (left half) goes back and up, landing, flight B comes forward and up
-        wells.forEach((x,n)=>{const s=new THREE.Group();s.name=n?'Stair_Right':'Stair_Left';g.add(s);
-          const Z=-2.5, run=R-Z;
-          for(const y of [0,H]){
-            floors.push({x1:x,x2:x+2,z1:Z,z2:R,y:(lx,lz)=>y+(R-lz)/run*H/2},
-                        {x1:x+2,x2:x+4,z1:Z,z2:R,y:(lx,lz)=>y+H/2+(lz-Z)/run*H/2});
-            slab(s,x,x+4,B,Z,y+H/2);
-            for(let i=0;i<10;i++){const d=run/10, t=y+(i+1)*H/20;
-              mesh(s,floor,x,x+1.95,t-0.25,t,R-(i+1)*d,R-i*d);
-              mesh(s,floor,x+2.05,x+4,t+H/2-0.25,t+H/2,Z+i*d,Z+(i+1)*d);}
-          }
-          wall(s,rail,x+1.95,x+2.05,0,H*2+1,Z,R);
-          for(const k of [x,x+4]) wall(s,cream,k-0.08,k+0.08,0,H*3,B,R);
-          wall(s,cream,x,x+4,0,H*3,B,B+0.2);
-          wall(s,rail,x,x+2,H*2,H*2+1,R-0.1,R);
-          wall(s,rail,x+2,x+4,0,1.4,R-0.1,R);
-        });
-        // columns (instanced) and roof
-        const xs=[-20,-17,-14,-10,-5,0,5,10,14,17,20];
-        const col=new THREE.InstancedMesh(new THREE.BoxGeometry(0.35,H*3,0.35),blue,xs.length*2), o=new THREE.Object3D();
-        xs.forEach((x,i)=>[F-0.05,B+0.05].forEach((z,k)=>{o.position.set(x,H*1.5,z);o.updateMatrix();col.setMatrixAt(i*2+k,o.matrix);solids.push({x1:x-0.17,x2:x+0.17,z1:z-0.17,z2:z+0.17,y1:0,y2:H*3});}));
-        col.name='Columns'; g.add(col);
-        const y=H*3, a=E+1.2, c=F+1.2, r=E-3, t=y+2.8, P=[[-a,y,c],[a,y,c],[r,t,0],[-r,t,0],[a,y,-c],[-a,y,-c]];
-        mesh(g,cream,-E,E,y-0.15,y,B,F,'Ceiling');
-        const geo=new THREE.BufferGeometry();
-        geo.setAttribute('position',new THREE.Float32BufferAttribute([0,1,2,0,2,3,4,5,3,4,3,2,1,4,2,5,0,3].flatMap(i=>P[i]),3)); geo.computeVertexNormals();
-        const roof=new THREE.Mesh(geo,M(0x8fb4dc)); roof.name='Roof_Main'; g.add(roof);
-        sign('อาคาร ๓',0,H*2-0.2).position.z=F+0.22;
-        zones.push({name:'อาคาร 3',x:cx,z:cz,r:20});
-      }
-
-      function createBuilding({ name, x, z, w, h, d, wallColor, roofColor, floors = 1, enterable = false }) {
-        const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
-        const trim = lam(0xf8fafc), accent = lam(roofColor), stone = lam(0xa8a29e);
-        const bays = Math.max(2, Math.round(w / 2.6));
-        const front = lam(0xffffff, facade(wallColor, bays, floors, true));
-        const side = lam(0xffffff, facade(wallColor, Math.max(2, Math.round(d / 3)), floors, false));
-        box(g, w + 0.5, 0.35, d + 0.5, stone, 0, 0.1, 0);
-        if (enterable) {
-          [[-w/2+0.25, 0, 0.5, d], [w/2-0.25, 0, 0.5, d], [0, -d/2+0.25, w, 0.5]].forEach(([px, pz, sw, sd]) => {
-            box(g, sw, h, sd, sw > sd ? front : side, px, h / 2, pz);
-            addCollider(x + px, z + pz, sw, sd, h);
-          });
-        } else {
-          box(g, w, h, d, [side, side, trim, trim, front, front], 0, h / 2, 0);
-          addCollider(x, z, w + 0.2, d + 0.2, h + 2);
-        }
-        // columns, balconies, canopy, steps
-        const cols = Math.max(2, Math.round(w / 4));
-        const deep = enterable ? 0.2 : (floors > 1 ? 1.2 : 0.9);
-        for (let i = 0; i <= cols; i++) {
-          const px = -w / 2 + 0.2 + i * (w - 0.4) / cols;
-          box(g, 0.3, h, 0.3, trim, px, h / 2, d / 2 + deep);
-          addCollider(x + px, z + d / 2 + deep, 0.3, 0.3, h);
-        }
-        for (let f = 1; f < floors; f++) {
-          const y = f * h / floors;
-          box(g, w, 0.18, 1.5, trim, 0, y, d / 2 + 0.7);
-          box(g, w, 0.1, 0.1, accent, 0, y + 0.95, d / 2 + 1.38);
-          box(g, w, 0.35, 0.08, accent, 0, y + 0.3, d / 2 + 1.38);
-        }
-        if (floors === 1 && !enterable) box(g, w * 0.9, 0.14, 1.6, accent, 0, h * 0.82, d / 2 + 0.7);
-        if (!enterable) box(g, 2.4, 0.16, 0.7, stone, 0, 0.08, d / 2 + 0.55);
-        // roof
-        box(g, w + 0.6, 0.3, d + 0.6, trim, 0, h, 0);
-        const thai = /หอประชุม|นาฏศิลป์|หลวงปู่|บริหาร/.test(name), house = /บ้านพัก|สวนเกษตร|คหกรรม/.test(name);
-        const rh = thai ? d * 0.34 : Math.min(2.6, d * 0.25);
-        const r = roofMesh(w, d, rh, roofColor, thai || house); r.position.y = h + 0.15; g.add(r);
-        if (thai) {
-          const r2 = roofMesh(w * 0.6, d * 0.65, rh * 0.8, roofColor, true); r2.position.y = h + rh * 0.55; g.add(r2);
-          [-1, 1].forEach(s => { const t = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.3, 6), lam(0xfbbf24)); t.position.set(s * (w * 0.3 + 0.7), h + rh * 1.35 + 0.5, 0); g.add(t); });
-        }
-        addLabelSign(name, x, h + rh + 1.6, z, 0, Math.min(9, Math.max(4.5, w * 0.55)), 1.2);
-        zones.push({ name, x, z, r: Math.max(w, d) * 0.8 + 4 });
-      }
-
-      // ==================== 19+ LOCATIONS FROM school_map.jpg ====================
-      // 17. ป้อมยาม (Guardhouse)
-      createBuilding({ name: '17. ป้อมยาม', x: 11, z: 63, w: 5.5, h: 3.2, d: 4.5, wallColor: 0xf8fafc, roofColor: 0x1d4ed8 });
-
-      // 16. ลานหลวงปู่ฝาง
-      createBuilding({ name: '16. ลานหลวงปู่ฝาง', x: 42, z: 56, w: 6, h: 3.5, d: 6, wallColor: 0xfef08a, roofColor: 0xd97706 });
-
-      // 15. ห้องสมุด
-      createBuilding({ name: '15. ห้องสมุด', x: 48, z: 45, w: 12, h: 5.5, d: 7, wallColor: 0xe0f2fe, roofColor: 0x0284c7, floors: 1 });
-
-      // 14. ห้องกิจการนักเรียน
-      createBuilding({ name: '14. ห้องกิจการนักเรียน', x: 37, z: 39, w: 7, h: 4.2, d: 6, wallColor: 0xfce7f3, roofColor: 0xdb2777 });
-
-      // 1. อาคาร 1 (3-story blue-white)
-      createBuilding({ name: '1. อาคาร 1', x: 40, z: 16, w: 26, h: 11, d: 9, wallColor: 0xf1f5f9, roofColor: 0x1d4ed8, floors: 3 });
-
-      // โดมม้าหินอ่อน (Covered Dome)
-      const domeRoof = new THREE.Mesh(
-        new THREE.CylinderGeometry(8, 8, 0.5, 16),
-        new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
-      );
-      domeRoof.position.set(25, 4.5, 4);
-      scene.add(domeRoof);
-      [[-5, -4], [5, -4], [-5, 4], [5, 4]].forEach(([dx, dz]) => {
-        const post = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.2, 0.2, 4.5, 8),
-          new THREE.MeshLambertMaterial({ color: 0x475569 })
-        );
-        post.position.set(25 + dx, 2.25, 4 + dz);
-        scene.add(post);
-      });
-      addLabelSign('โดมม้าหินอ่อน', 25, 6.2, 4, 0, 7, 1.5);
-      zones.push({ name: 'โดมม้าหินอ่อน', x: 25, z: 4, r: 9 });
-
-      // 2. อาคาร 2
-      createBuilding({ name: '2. อาคาร 2', x: 14, z: -12, w: 22, h: 8.5, d: 8.5, wallColor: 0xfef3c7, roofColor: 0x92400e, floors: 2 });
-
-      // 3. สำนักงานบริหารทั่วไป
-      createBuilding({ name: '3. สำนักงานบริหารทั่วไป', x: 5, z: 25, w: 9, h: 4.5, d: 7, wallColor: 0xfef2f2, roofColor: 0xdc2626 });
-
-      // 4. หอประชุมเฉลิมพระเกียรติ (Enterable!)
-      createBuilding({ name: '4. หอประชุมเฉลิมพระเกียรติ', x: -30, z: 21, w: 18, h: 7.5, d: 13, wallColor: 0xf8fafc, roofColor: 0x78350f, enterable: true });
-
-      // 5. อาคาร 3 (3-story blue-white)
-      building3(-45, 48);
-
-      // 6. โรงอาหาร (Enterable!)
-      createBuilding({ name: '6. โรงอาหาร', x: -32, z: -9, w: 16, h: 5.2, d: 11, wallColor: 0xf8fafc, roofColor: 0xef4444, enterable: true });
-
-      // 7. อาคารดนตรี
-      createBuilding({ name: '7. อาคารดนตรี', x: -46, z: 2, w: 9, h: 4.5, d: 7, wallColor: 0xf3e8ff, roofColor: 0x7c3aed });
-
-      // 8. อาคารคหกรรม
-      createBuilding({ name: '8. อาคารคหกรรม', x: -58, z: 12, w: 10, h: 4.5, d: 7, wallColor: 0xffedd5, roofColor: 0xea580c });
-
-      // 9. อาคารศิลปะ
-      createBuilding({ name: '9. อาคารศิลปะ', x: -68, z: 24, w: 12, h: 4.5, d: 7, wallColor: 0xd6d3d1, roofColor: 0x44403c });
-
-      // 10. อาคารนาฏศิลป์
-      createBuilding({ name: '10. อาคารนาฏศิลป์', x: -65, z: -4, w: 10, h: 4.8, d: 8, wallColor: 0xfef3c7, roofColor: 0xb45309 });
-
-      // 11. อาคารพลศึกษา
-      createBuilding({ name: '11. อาคารพลศึกษา', x: -75, z: -26, w: 14, h: 5, d: 7, wallColor: 0xf1f5f9, roofColor: 0xb91c1c });
-
-      // 12. ห้องสุขานักเรียน
-      createBuilding({ name: '12. ห้องสุขานักเรียน', x: -16, z: -32, w: 11, h: 3.8, d: 6, wallColor: 0xe0f2fe, roofColor: 0x0ea5e9 });
-
-      // 13. สวนเกษตร
-      createBuilding({ name: '13. สวนเกษตร', x: 35, z: -45, w: 10, h: 5.0, d: 8, wallColor: 0xfef3c7, roofColor: 0x991b1b });
-      // Crop rows in สวนเกษตร
-      for (let r = 0; r < 5; r++) {
-        const row = new THREE.Mesh(
-          new THREE.BoxGeometry(14, 0.45, 1.2),
-          new THREE.MeshLambertMaterial({ color: 0x15803d })
-        );
-        row.position.set(16, 0.22, -48 + r * 3);
-        scene.add(row);
-      }
-
-      // บ้านพักครู A1-A8 & บ้านพักนักการ A9
-      for (let i = 0; i < 8; i++) {
-        createBuilding({
-          name: `บ้านพักครู A${i + 1}`,
-          x: -85 + i * 7.5, z: -50,
-          w: 4.8, h: 3.4, d: 4.8,
-          wallColor: 0xf5f5f4, roofColor: 0x64748b
-        });
-      }
-      createBuilding({ name: 'บ้านพักนักการ A9', x: -85, z: -36, w: 5, h: 3.4, d: 5, wallColor: 0xf5f5f4, roofColor: 0x475569 });
-      addLabelSign('ประตู 2', -48, 3.8, -58, 0, 5, 1.3);
-
-      // โรงรถ (Parking Sheds)
-      createBuilding({ name: 'โรงรถนักเรียน', x: 76, z: 58, w: 22, h: 3.2, d: 5, wallColor: 0xe2e8f0, roofColor: 0x78350f, enterable: true });
-
-      // ==================== SPORTS FIELDS & FLAGPOLE ====================
-      // Football Field (สนามฟุตบอล) at X=-10, Z=48
-      const pitch = new THREE.Mesh(
-        new THREE.PlaneGeometry(34, 22),
-        new THREE.MeshLambertMaterial({ color: 0x22c55e })
-      );
-      pitch.rotation.x = -Math.PI / 2;
-      pitch.position.set(-10, 0.03, 48);
-      scene.add(pitch);
-      const pitchLine = new THREE.Mesh(
-        new THREE.RingGeometry(3.2, 3.5, 24),
-        new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
-      );
-      pitchLine.rotation.x = -Math.PI / 2;
-      pitchLine.position.set(-10, 0.04, 48);
-      scene.add(pitchLine);
-      zones.push({ name: 'สนามฟุตบอล', x: -10, z: 48, r: 19 });
-
-      // Basketball Court (สนามบาสเกตบอล) at X=-14, Z=21
-      const bCourt = new THREE.Mesh(
-        new THREE.PlaneGeometry(16, 10),
-        new THREE.MeshLambertMaterial({ color: 0x1d4ed8 })
-      );
-      bCourt.rotation.x = -Math.PI / 2;
-      bCourt.position.set(-14, 0.03, 21);
-      scene.add(bCourt);
-      zones.push({ name: 'สนามบาสเกตบอล', x: -14, z: 21, r: 10 });
-
-      // Thai Flagpole (เสาธงชาติ) at X=62, Z=42
-      const pole = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.12, 0.18, 13, 8),
-        new THREE.MeshLambertMaterial({ color: 0xf8fafc })
-      );
-      pole.position.set(62, 6.5, 42);
-      scene.add(pole);
-      const flagTex = makeTextTexture([], '#dc2626', '#fff', 128, 84);
-      // Draw Thai flag stripes manually
-      const fc = flagTex.image.getContext('2d');
-      fc.fillStyle = '#dc2626'; fc.fillRect(0, 0, 128, 14);
-      fc.fillStyle = '#ffffff'; fc.fillRect(0, 14, 128, 14);
-      fc.fillStyle = '#1e3a8a'; fc.fillRect(0, 28, 128, 28);
-      fc.fillStyle = '#ffffff'; fc.fillRect(0, 56, 128, 14);
-      fc.fillStyle = '#dc2626'; fc.fillRect(0, 70, 128, 14);
-      flagTex.needsUpdate = true;
-      const flag = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.6, 1.7),
-        new THREE.MeshBasicMaterial({ map: flagTex, side: THREE.DoubleSide })
-      );
-      flag.position.set(63.3, 12.0, 42);
-      scene.add(flag);
-      zones.push({ name: 'ลานหน้าเสาธงชาติ', x: 62, z: 42, r: 15 });
-
-      // ==================== TREES, SHRUBS, LAMPS ====================
-      const trunkGeo = new THREE.CylinderGeometry(0.2, 0.35, 2.8, 7);
-      const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b4f36 });
-      const leafGeo = new THREE.IcosahedronGeometry(1.5, 1);
-      const leafMat = new THREE.MeshLambertMaterial({ color: 0x3f7d3a });
-      const treePositions = [
-        [-80, 64], [-65, 64], [-50, 64], [-35, 64], [-20, 64], [5, 64], [50, 64], [65, 64], [80, 64],
-        [-25, 41], [10, 41], [30, 29], [55, 28], [-55, 32], [-40, -27], [-10, -27], [30, -15], [5, -35]
-      ];
-      function instances(geo, color, list, y) {
-        const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color }), list.length), o = new THREE.Matrix4();
-        list.forEach(([x, z], i) => m.setMatrixAt(i, o.makeTranslation(x, y, z)));
-        m.castShadow = true; scene.add(m);
-      }
-      const lamps = [];
-      for (let z = 8; z <= 56; z += 16) lamps.push([16.3, z], [27.7, z]);
-      for (let x = -80; x <= 80; x += 20) lamps.push([x, 71]);
-      instances(new THREE.CylinderGeometry(0.08, 0.12, 4.6, 6), 0x374151, lamps, 2.3);
-      instances(new THREE.SphereGeometry(0.28, 8, 6), 0xfff3c4, lamps, 4.7);
-      lamps.forEach(([x, z]) => addCollider(x, z, 0.3, 0.3, 5));
-      const shrubs = [];
-      for (let x = -92; x <= 92; x += 2.2) if (x < 14 || x > 44) shrubs.push([x, 66.8]);
-      instances(new THREE.IcosahedronGeometry(0.6, 1), 0x4d8f3c, shrubs, 0.45);
-      treePositions.forEach(([tx, tz]) => {
-        const tree = new THREE.Group();
-        tree.position.set(tx, 0, tz);
-        const tr = new THREE.Mesh(trunkGeo, trunkMat);
-        tr.position.y = 1.2;
-        const lf = new THREE.Mesh(leafGeo, leafMat);
-        lf.position.y = 3.4;
-        tree.add(tr, lf);
-        [[0.9, 3.0, 0.4], [-0.8, 3.1, -0.3], [0, 4.4, 0]].forEach(([a, b, c]) => {
-          const l = lf.clone(); l.position.set(a, b, c); l.scale.setScalar(0.75); tree.add(l);
-        });
-        tr.castShadow = lf.castShadow = true;
-        addCollider(tx, tz, 0.6, 0.6, 3);
-        scene.add(tree);
-      });
-    }
-    buildSchoolWorld();
+    // ==================== 4. SCHOOL MAP ====================
+    const MAP = buildMap(scene);
 
     function buildCharacterMesh(cfg) {
       const root = new THREE.Group();
@@ -1428,7 +897,7 @@
 
     let playerMesh = buildCharacterMesh(charConfig);
     const playerState = {
-      pos: new THREE.Vector3(22, 0, 72), velY: 0, rotY: Math.PI, onGround: true,
+      pos: new THREE.Vector3(MAP.spawn.x, MAP.spawn.y, MAP.spawn.z), velY: 0, rotY: Math.PI, onGround: true,
       crouching: false, animTime: 0, runTime: 0, landTime: 0, turnTime: 0, lastRot: Math.PI, fallV: 0
     };
     playerMesh.position.copy(playerState.pos);
@@ -1701,15 +1170,17 @@
       APP.mode = name;
       Object.entries(screens).forEach(([k, el]) => el.classList.toggle('active', k === name));
       mobileControlsEl.classList.toggle('active', name === 'game' && APP.showTouchControls);
+      if (window.NET) { NET.setActive(name === 'game'); NET.setMap(MAP); }
+      if (name !== 'game') doorBtn.style.display = 'none';
 
       if (name === 'creator') {
-        playerState.pos.set(22, 0, 72);
+        playerState.pos.set(MAP.spawn.x, MAP.spawn.y, MAP.spawn.z);
         playerState.rotY = 0;
         playerMesh.position.copy(playerState.pos);
         playerMesh.userData.headGroup.visible = true;
       } else if (name === 'game') {
         document.getElementById('hud-player-name').textContent = charConfig.name || 'นักเรียนฝางวิทย์';
-        playerState.pos.set(22, 0, 72);
+        playerState.pos.set(MAP.spawn.x, MAP.spawn.y, MAP.spawn.z);
         playerState.rotY = Math.PI;
         APP.camYaw = 0;
         APP.camPitch = 0.22;
@@ -1735,10 +1206,39 @@
 
     document.getElementById('btn-quick-enter').addEventListener('click', () => {
       charConfig.name = nameInput.value.trim() || charConfig.name;
-      setScreen('game');
+      enterGame();
     });
 
     document.getElementById('btn-creator-back').addEventListener('click', () => setScreen('start'));
+
+    // ---------- ตัวละครห้ามซ้ำ ----------
+    let taken = {}, takenEl = null, entering = false;
+    const skinNo = id => String(id).replace(/^[mfLBS]0?/, '');
+    function showTaken() {
+      const t = taken[charConfig.costume], busy = t && !t.mine, btn = document.getElementById('btn-save-enter');
+      btn.disabled = !!busy; btn.textContent = busy ? 'มีคนเลือกแล้ว' : 'เข้าเกม';
+      if (!takenEl) return;
+      takenEl.textContent = '';
+      const line = (text, color) => { const e = document.createElement('div'); e.textContent = text; if (color) e.style.color = color; takenEl.appendChild(e); };
+      if (busy) line('⛔ ตัว ' + skinNo(charConfig.costume) + ' ' + t.by + ' เลือกไปแล้ว', '#fca5a5');
+      const list = Object.entries(taken).filter(([, v]) => !v.mine).map(([id, v]) => skinNo(id) + ' (' + v.by + ')');
+      if (list.length) line('ตัวที่ไม่ว่าง: ' + list.join(', '));
+    }
+    async function refreshTaken() { if (!window.NET) return; try { taken = await NET.skins(); showTaken(); } catch (e) { console.error(e); } }
+    setInterval(() => { if (APP.mode === 'creator') refreshTaken(); }, 3000);
+    async function enterGame() {
+      if (entering) return; entering = true;
+      try {
+        if (!DATA || !charConfig.costume) { alert('ตัวละครยังโหลดไม่เสร็จ ลองอีกครั้ง'); return; }
+        const r = await NET.claim(charConfig.costume);
+        if (r.ok) { setScreen('game'); return; }
+        alert(r.by ? r.by + ' เลือกตัวนี้ไปแล้ว กรุณาเลือกตัวอื่น' : 'จองตัวละครไม่สำเร็จ ลองรีเฟรชหน้าเกม');
+        setScreen('creator'); renderCreatorTab('head');
+      } catch (e) { alert('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'); }
+      finally { entering = false; }
+    }
+    // ต่อเซิร์ฟเวอร์ใหม่ระหว่างเล่น: จองตัวเดิมอีกครั้ง
+    addEventListener('load', () => { if (window.NET) NET.onjoin = () => { if (APP.mode === 'game') enterGame(); }; });
 
     // Character Creator Tabs
     let activeCreatorTab = 'head';
@@ -1833,7 +1333,9 @@
       for(const [k,n] of [['m','♂ ชาย'],['f','♀ หญิง']]){const e=document.createElement('button');e.type='button';e.textContent=n;e.className=g===k?'on':'';e.style.cssText='flex:1;padding:9px';e.onclick=()=>{charConfig.gender=k;try{localStorage.setItem('fw_gender',k);}catch(x){}charConfig.costume=null;renderCreatorTab();};bar.appendChild(e);}
       if(!ids.includes(charConfig.costume)) charConfig.costume=ids[0]||null;
       const store=()=>{try{localStorage.setItem('fw_deleted',JSON.stringify(gone));localStorage.setItem('fw_char',charConfig.costume||'');}catch(e){}};
-      if(ids.length) picker('ตัวละคร',ids,charConfig.costume,v=>{charConfig.costume=v;store();});
+      if(ids.length) picker('ตัวละคร',ids,charConfig.costume,v=>{charConfig.costume=v;store();showTaken();});
+      takenEl=document.createElement('div');takenEl.style.cssText='grid-column:1/-1;width:100%;font-size:13px;line-height:1.6';creatorBody.appendChild(takenEl);
+      refreshTaken();
       const btn=(t,on)=>{const e=document.createElement('button');e.type='button';e.textContent=t;e.style.cssText='grid-column:1/-1;width:100%;padding:10px;margin-top:8px';e.onclick=on;creatorBody.appendChild(e);};
       if(ids.length>1) btn('ลบตัวละครนี้',()=>{if(!confirm('ลบตัวละคร '+charConfig.costume+' ออกจากรายการ?'))return;const i=ids.indexOf(charConfig.costume);gone.push(charConfig.costume);charConfig.costume=ids[i+1]||ids[i-1];store();rebuildPlayerMesh();renderCreatorTab();});
       if(gone.length) btn('กู้คืนตัวที่ลบ ('+gone.length+')',()=>{gone=[];store();renderCreatorTab();});
@@ -1858,7 +1360,7 @@
 
     document.getElementById('btn-save-enter').addEventListener('click', () => {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(charConfig)); } catch (_) {}
-      setScreen('game');
+      enterGame();
     });
 
     // HUD Controls
@@ -1904,48 +1406,30 @@
       setScreen('start');
     });
 
-    // ==================== 8. COLLISION & PHYSICS ====================
-    function b3Ground(x, z, y) {
-      const lx = B3.cz - z, lz = x - B3.cx; let g = 0;
-      for (const f of B3.floors) if (lx >= f.x1 && lx <= f.x2 && lz >= f.z1 && lz <= f.z2) { const h = f.y(lx, lz); if (h <= y + 0.45 && h > g) g = h; }
-      return g;
+    // ==================== 8. COLLISION & DOORS ====================
+    function isBlocked(x, z) {
+      const p = playerState.pos;
+      return MAP.blocked(x, z, p.y, p.x, p.z) || !!(window.NET && NET.solid(x, z, p));
     }
-    function isPointBlocked(x, z, radius = 0.38, camY) {
-      const lx = B3.cz - z, lz = x - B3.cx, y = playerState.pos.y;
-      for (const b of B3.solids) {
-        if (camY === undefined ? b.cam || y + 1.7 <= b.y1 || y + 0.4 >= b.y2 : camY <= b.y1 || camY >= b.y2) continue;
-        const r = Math.min(radius, 0.3);
-        if (lx + r > b.x1 && lx - r < b.x2 && lz + r > b.z1 && lz - r < b.z2) return true;
-      }
-      if (x < -105 || x > 105 || z < -70 || z > 88) return true;
-      for (let i = 0; i < colliders.length; i++) {
-        const c = colliders[i];
-        if (x + radius > c.minX && x - radius < c.maxX && z + radius > c.minZ && z - radius < c.maxZ) {
-          return true;
-        }
-      }
-      return false;
+    const doorBtn = document.createElement('button');
+    doorBtn.type = 'button'; doorBtn.className = 'btn btn-accent';
+    doorBtn.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:130px;z-index:20;display:none;white-space:nowrap';
+    document.body.appendChild(doorBtn);
+    let nearDoor = null;
+    function useDoor() {
+      const d = nearDoor; if (!d || APP.mode !== 'game' || APP.paused) return;
+      const people = [playerState.pos, ...(window.NET ? NET.positions() : [])];
+      if (!MAP.canToggle(d, people)) return; // มีคนยืนขวาง
+      const open = !d.open; MAP.setDoor(d.id, open); if (window.NET) NET.door(d.id, open);
     }
+    doorBtn.addEventListener('pointerdown', useDoor);
+    window.addEventListener('keydown', e => { if (e.code === 'KeyE' && !e.repeat) useDoor(); });
 
     // ==================== 9. ZONE DETECTION ====================
     const zoneLabel = document.getElementById('zone-label');
     function updateZone() {
-      const px = playerState.pos.x;
-      const pz = playerState.pos.z;
-
-      // Zone name
-      let currentZone = 'บริเวณโรงเรียนฝางวิทยายน';
-      if (pz > 69) currentZone = 'หน้าโรงเรียน • ถนนมะลิวัลย์';
-      else {
-        for (const z of zones) {
-          if (Math.hypot(px - z.x, pz - z.z) <= z.r) {
-            currentZone = z.name;
-            break;
-          }
-        }
-      }
-      zoneLabel.textContent = currentZone;
-
+      const p = playerState.pos;
+      zoneLabel.textContent = MAP.zone(p.x, p.y, p.z);
     }
 
     // ==================== 10. MAIN GAME LOOP ====================
@@ -1967,8 +1451,8 @@
 
       if (APP.mode === 'start') {
         const t = now * 0.00025;
-        camera.position.set(30 + Math.sin(t) * 14, 7.5, 86 + Math.cos(t) * 4);
-        camera.lookAt(32, 2.5, 68);
+        camera.position.set(-2 + Math.sin(t) * 14, 8, 100 + Math.cos(t) * 4);
+        camera.lookAt(-4, 3, 66);
         renderer.render(scene, camera);
         return;
       }
@@ -1979,8 +1463,9 @@
         // centre the character in the area the panel leaves free
         camera.setViewOffset(W, H, narrow ? 0 : 195, narrow ? H * 0.27 : 0, W, H);
         const dist = 0.82 * creatorView[1] * (narrow ? 1.75 : 1) * creatorZoom, ty = creatorView[0];
-        camera.position.set(playerState.pos.x, Math.max(0.05, ty + Math.sin(creatorTilt) * dist), playerState.pos.z + Math.cos(creatorTilt) * dist);
-        camera.lookAt(playerState.pos.x, ty, playerState.pos.z);
+        const by = playerState.pos.y;
+        camera.position.set(playerState.pos.x, by + Math.max(0.05, ty + Math.sin(creatorTilt) * dist), playerState.pos.z + Math.cos(creatorTilt) * dist);
+        camera.lookAt(playerState.pos.x, by + ty, playerState.pos.z);
         play(playerMesh, 'idle');
         if (playerMesh.userData.mixer) playerMesh.userData.mixer.update(dt);
         renderer.render(scene, camera);
@@ -2021,8 +1506,8 @@
           playerState.vz = (playerState.vz || 0) + (tz - (playerState.vz || 0)) * k;
         }
         const dx = (playerState.vx || 0) * dt, dz = (playerState.vz || 0) * dt;
-        if (!isPointBlocked(playerState.pos.x + dx, playerState.pos.z)) playerState.pos.x += dx; else playerState.vx = 0;
-        if (!isPointBlocked(playerState.pos.x, playerState.pos.z + dz)) playerState.pos.z += dz; else playerState.vz = 0;
+        if (!isBlocked(playerState.pos.x + dx, playerState.pos.z)) playerState.pos.x += dx; else playerState.vx = 0;
+        if (!isBlocked(playerState.pos.x, playerState.pos.z + dz)) playerState.pos.z += dz; else playerState.vz = 0;
         if (isMoving) {
           if (APP.camMode === 'third') {
             const targetRot = Math.atan2(dx, dz);
@@ -2050,7 +1535,7 @@
 
         playerState.velY -= 18 * dt;
         playerState.pos.y += playerState.velY * dt;
-        const ground = b3Ground(playerState.pos.x, playerState.pos.z, playerState.pos.y - playerState.velY * dt);
+        const ground = MAP.floorAt(playerState.pos.x, playerState.pos.z, playerState.pos.y - playerState.velY * dt);
         // stick to stairs when walking down
         if (playerState.pos.y <= ground || playerState.onGround && playerState.velY < 0 && playerState.pos.y - ground < 0.4) {
           playerState.pos.y = ground;
@@ -2106,18 +1591,22 @@
             const cx = target.x + dirX * d;
             const cz = target.z + dirZ * d;
             const cy = target.y + dirY * d;
-            if (cy < 0.35 || isPointBlocked(cx, cz, 0.2, cy)) {
+            if (MAP.camBlocked(cx, cy, cz)) {
               dist = Math.max(0.7, d - 0.4);
               break;
             }
           }
-          camera.position.set(target.x + dirX * dist, Math.max(0.4, target.y + dirY * dist), target.z + dirZ * dist);
+          camera.position.set(target.x + dirX * dist, Math.max(playerState.pos.y + 0.4, target.y + dirY * dist), target.z + dirZ * dist);
           camera.lookAt(target);
         }
 
         updateZone();
       }
 
+      MAP.update(dt);
+      nearDoor = APP.paused ? null : MAP.near(playerState.pos.x, playerState.pos.y, playerState.pos.z);
+      doorBtn.style.display = nearDoor ? 'block' : 'none';
+      if (nearDoor) doorBtn.textContent = (nearDoor.open ? 'ปิด' : 'เปิด') + (nearDoor.seg ? nearDoor.id : 'ประตู') + ' (E)';
       if (window.NET) NET.tick(scene, playerState, { cfg: charConfig, ready: c => !!DATA && (pwList(c) || []).length > 0, build: buildModularMesh, play, punch: punchPose, dt: Math.min(0.1, (performance.now() - (NET.prev || performance.now())) / 1000) });
       if (window.NET) NET.prev = performance.now();
         renderer.render(scene, camera);
