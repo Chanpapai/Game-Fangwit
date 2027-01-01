@@ -1445,10 +1445,10 @@
     Object.keys(controlDefaults).forEach(id=>{
       const el=document.getElementById(id);let drag=null;
       el.addEventListener('pointerdown',e=>{
-        if(!layoutEditing)return;e.preventDefault();e.stopPropagation();
+        if(!layoutEditing)return;e.preventDefault();e.stopImmediatePropagation();
         const rect=el.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,left:rect.left,bottom:innerHeight-rect.bottom};
         el.setPointerCapture(e.pointerId);
-      });
+      },true);
       el.addEventListener('pointermove',e=>{
         if(!drag||!layoutEditing)return;
         const left=Math.max(0,Math.min(innerWidth-el.offsetWidth,drag.left+e.clientX-drag.x));
