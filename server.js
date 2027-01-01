@@ -31,12 +31,17 @@ async function createServer(db) {
       let m; try { m = JSON.parse(raw); } catch { return; }
       if (m.token && !id) { const p = await find(m.token).catch(() => null); if (!p) return ws.close(); id = crypto.randomUUID(); live.set(id, { ws, name: p.ic_name }); return; }
       const me = live.get(id);
-      if (me && [m.x, m.y, m.z, m.r].every(Number.isFinite)) me.pos = [m.x, m.y, m.z, m.r];
+      if (me && [m.x, m.y, m.z, m.r].every(Number.isFinite)) {
+        me.pos = [m.x, m.y, m.z, m.r];
+        const ok = (v, re) => typeof v === 'string' && re.test(v) ? v : null;
+        me.look = { c: ok(m.c, /^\d{4,6}$/), g: m.g === 'f' ? 'f' : 'm', h: ok(m.h, /^#[0-9a-f]{6}$/i), s: ok(m.s, /^#[0-9a-f]{6}$/i),
+          a: ok(m.a, /^[a-zA-Z]{1,12}$/) || 'idle', v: Number.isFinite(m.v) ? Math.min(3, Math.max(0.1, m.v)) : 1, p: Number.isFinite(m.p) ? Math.min(1, m.p) : -1 };
+      }
     });
     ws.on('close', () => live.delete(id));
   });
   const timer = setInterval(() => {
-    const all = [...live].filter(([, v]) => v.pos).map(([id, v]) => ({ id, name: v.name, pos: v.pos }));
+    const all = [...live].filter(([, v]) => v.pos).map(([id, v]) => ({ id, name: v.name, pos: v.pos, ...v.look }));
     for (const [id, v] of live) if (v.ws.readyState === 1) v.ws.send(JSON.stringify(all.filter(a => a.id !== id)));
   }, 100);
   server.on('close', () => clearInterval(timer));

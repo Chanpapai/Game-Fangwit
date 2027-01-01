@@ -24,11 +24,28 @@
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c) })); tag.scale.set(2, 0.5, 1); tag.position.y = 2.1;
     g.add(body, tag); scene.add(g); return g;
   }
-  window.NET = { list: [], tick(scene, p) {
-    if (ws && ws.readyState === 1 && performance.now() - last > 100) { last = performance.now(); ws.send(JSON.stringify({ x: p.pos.x, y: p.pos.y, z: p.pos.z, r: p.rotY })); }
+  function free(scene, o) { scene.remove(o.g); }
+  window.NET = { list: [], tick(scene, p, api) {
+    if (ws && ws.readyState === 1 && performance.now() - last > 100) {
+      last = performance.now(); const c = api.cfg, t = c.tints || {};
+      ws.send(JSON.stringify({ x: p.pos.x, y: p.pos.y, z: p.pos.z, r: p.rotY, c: c.costume, g: c.gender, h: t.hair, s: t.skin, a: this.anim, v: this.rate, p: this.punch }));
+    }
     const ids = new Set(this.list.map(a => a.id));
-    for (const [id, g] of others) if (!ids.has(id)) { scene.remove(g); others.delete(id); }
-    for (const a of this.list) { if (!others.has(a.id)) others.set(a.id, avatar(scene, a.name)); const g = others.get(a.id); g.position.set(a.pos[0], a.pos[1], a.pos[2]); g.rotation.y = a.pos[3]; }
+    for (const [id, o] of others) if (!ids.has(id)) { free(scene, o); others.delete(id); }
+    for (const a of this.list) {
+      let o = others.get(a.id);
+      if (!o) { o = { g: avatar(scene, a.name), key: '', mesh: null }; others.set(a.id, o); o.g.position.set(a.pos[0], a.pos[1], a.pos[2]); }
+      const cfg = { gender: a.g, costume: a.c, parts: {}, tints: { hair: a.h || '#ffffff', skin: a.s || '#ffffff' } }, key = [a.c, a.g, a.h, a.s].join();
+      if (a.c && o.key !== key && api.ready(cfg)) {
+        if (o.mesh) o.g.remove(o.mesh); else o.g.remove(o.g.children[0]); // placeholder goes once the model is loaded
+        o.mesh = api.build(cfg); o.g.add(o.mesh); o.key = key;
+      }
+      // glide between the 10 updates per second
+      const k = Math.min(1, api.dt * 12);
+      o.g.position.x += (a.pos[0] - o.g.position.x) * k; o.g.position.y += (a.pos[1] - o.g.position.y) * k; o.g.position.z += (a.pos[2] - o.g.position.z) * k;
+      const turn = a.pos[3] - o.g.rotation.y; o.g.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
+      if (o.mesh && o.mesh.userData.mixer) { api.play(o.mesh, a.a, a.v); o.mesh.userData.mixer.update(api.dt); if (a.p >= 0) api.punch(a.p, o.mesh); }
+    }
   } };
   box.querySelector('form').onsubmit = async e => {
     e.preventDefault(); const err = box.querySelector('p');

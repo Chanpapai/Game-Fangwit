@@ -12,8 +12,9 @@ test('register gate and seeing other players', async () => {
   assert.equal((await fetch(u + '/api/me', { headers: { 'x-token': 'no' } })).status, 401);
   const join = t => new Promise(r => { const w = new WebSocket(u.replace('http', 'ws') + '/ws'); w.on('open', () => { w.send(JSON.stringify({ token: t })); setTimeout(() => r(w), 150); }); });
   const a = await join(t1), b = await join(t2);
-  a.send(JSON.stringify({ x: 1, y: 0, z: 2, r: 0 }));
+  a.send(JSON.stringify({ x: 1, y: 0, z: 2, r: 0, c: '11803', g: 'f', h: '#2b2b2b', s: 'bad', a: 'walk', v: 99 }));
   const seen = await new Promise(r => b.on('message', d => { const l = JSON.parse(d); if (l.length) r(l); }));
   assert.equal(seen[0].name, 'สมชาย'); assert.equal(seen[0].ig, undefined);
+  assert.deepEqual([seen[0].c, seen[0].a, seen[0].v, seen[0].s], ['11803', 'walk', 3, null]);
   a.close(); b.close(); s.close(); s.closeAllConnections();
 });

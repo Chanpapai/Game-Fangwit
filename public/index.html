@@ -1662,11 +1662,11 @@
       b.quaternion.premultiply(p.clone().invert().multiply(d).multiply(p));
     }
     const ip=new Map(), pq=new THREE.Quaternion();
-    function punchPose(t){
+    function punchPose(t, mesh = playerMesh){
       const w=Math.min(1,t/0.12,(1-t)/0.2);
       for(const k of CLIPS.punch){
         if([0,1].includes(k.b)||DATA.bones[k.b].id>=41&&DATA.bones[k.b].id<=54) continue;
-        const b=playerMesh.getObjectByName('b'+k.b); if(!b) continue;
+        const b=mesh.getObjectByName('b'+k.b); if(!b) continue;
         if(!ip.has(k)) ip.set(k,new THREE.QuaternionKeyframeTrack('q',k.t,k.q).createInterpolant());
         b.quaternion.slerp(pq.fromArray(ip.get(k).evaluate(t*k.t[k.t.length-1])),Math.max(0,w));
       }
@@ -2078,6 +2078,7 @@
         const v = Math.hypot(st.vx || 0, st.vz || 0);
         if (st.onGround && !st.crouching && v > 0.25) { clip = v > 4.6 ? 'sprint' : v > 2.3 ? 'run' : 'walk'; rate = clip === 'walk' ? Math.max(0.55, v / 1.6 * 0.95) : Math.max(0.65, v / (clip === 'run' ? 4.6 : 6)); }
         play(playerMesh, clip, rate);
+        if (window.NET) { NET.anim = clip; NET.rate = rate; NET.punch = vit.swing > 0 ? 1 - vit.swing / 0.7 : -1; }
         if (playerMesh.userData.mixer) playerMesh.userData.mixer.update(dt);
         if(vit.swing>0)punchPose(1-vit.swing/0.7);
 
@@ -2117,7 +2118,8 @@
         updateZone();
       }
 
-      if (window.NET) NET.tick(scene, playerState);
+      if (window.NET) NET.tick(scene, playerState, { cfg: charConfig, ready: c => !!DATA && (pwList(c) || []).length > 0, build: buildModularMesh, play, punch: punchPose, dt: Math.min(0.1, (performance.now() - (NET.prev || performance.now())) / 1000) });
+      if (window.NET) NET.prev = performance.now();
         renderer.render(scene, camera);
     }
 
