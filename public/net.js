@@ -88,7 +88,7 @@
   bar.style.cssText = 'position:fixed;left:14px;top:60px;z-index:20;display:none;gap:6px;flex-wrap:wrap;max-width:70vw';
   const button = () => { const b = document.createElement('button'); b.type = 'button'; b.style.cssText = 'padding:9px 12px;border-radius:20px;border:1px solid #fff6;background:#0f172acc;color:#fff;font:600 13px sans-serif;touch-action:none;cursor:pointer'; bar.appendChild(b); return b; };
   const micBtn = button(), rangeBtn = button(), modeBtn = button();
-  const micImg = document.createElement('img'); micImg.draggable = false; micImg.style.cssText = 'display:block;width:56px;height:56px;pointer-events:none';
+  const micImg = document.createElement('img'); micImg.draggable = false; micImg.style.cssText = 'display:block;width:calc(56px * var(--bs, 1));height:calc(56px * var(--bs, 1));pointer-events:none';
   micBtn.appendChild(micImg); micBtn.style.cssText = 'padding:0;border:0;background:none;touch-action:none;cursor:pointer';
   function paint() {
     micImg.src = 'assets/ui/mic_' + (talking ? 'on' : 'off') + '.png';
