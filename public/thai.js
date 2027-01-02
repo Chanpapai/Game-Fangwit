@@ -2,13 +2,14 @@
 // อาคาร/ป้าย/ศาลา/รั้ว/รถเข็น สร้างเป็นเรขาคณิต 3D ในไฟล์นี้เอง (ออกแบบสำหรับเกมนี้)
 // ต้นไม้ เสาไฟ ร่ม: ดู assets/thai/CREDITS.md
 window.buildThaiTown = function (MAP) {
-  const T = THREE, RY = Math.atan(.255), COS = Math.cos(RY), SIN = Math.sin(RY), Z0 = 77.8, Y = 1.4;
+  const T = THREE, ROAD = Math.atan(.255), COS = Math.cos(ROAD), SIN = Math.sin(ROAD), Z0 = 77.8;
+  let RY = ROAD, Y = 1.4, inSchool = false;
   const root = new T.Group(); MAP.root.add(root);
   // พิกัดย่านนี้: u = ตามแนวถนน, v = ตั้งฉากจากถนนออกไป, y = สูงจากพื้น
-  const world = (u, v) => [u * COS + v * SIN, Z0 - u * SIN + v * COS];
+  const world = (u, v) => inSchool ? [u, v] : [u * COS + v * SIN, Z0 - u * SIN + v * COS];
   const local = (x, z) => [x * COS - (z - Z0) * SIN, x * SIN + (z - Z0) * COS];
-  const solids = []; // กล่องชน [u0,u1,v0,v1,y0,y1]
-  const solid = (u0, u1, v0, v1, y0, y1) => solids.push([u0, u1, v0, v1, y0 + Y, y1 + Y]);
+  const solids = [], yard = []; // กล่องชน [u0,u1,v0,v1,y0,y1] ริมถนน / ในโรงเรียน
+  const solid = (u0, u1, v0, v1, y0, y1) => (inSchool ? yard : solids).push([u0, u1, v0, v1, y0 + Y, y1 + Y]);
 
   // ---------- วัสดุ ----------
   const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.anisotropy = 4; return t; };
@@ -204,6 +205,88 @@ window.buildThaiTown = function (MAP) {
   const pave = mat(0xd8d2c6, paving, .6);
   for (let a = -58; a < 114; a += 8) { box(pave, a, a + 8, -.02, .09, 24.9, 27.2); for (let k = 0; k < 8; k += 1) box(mat(k % 2 ? 0xf0f0ea : 0x2a2a2a), a + k, a + k + 1, -.02, .16, 24.7, 24.9); }
 
+  // ---------- ตกแต่งในโรงเรียน (ไม่ย้ายอาคาร ห้อง หรือทางเดิน) ----------
+  inSchool = true; RY = 0; Y = 0;
+  const grass = mat(0x5f8f3a), soil = mat(0x7a5232), leaf = mat(0x3f8f3a), gold = mat(0xd9a92b), stone = mat(0xe4e0d8, concrete, .8), line = mat(0xf4f4ee);
+  const plane = (m, x0, x1, z0, z1, y) => quad(m, [x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]);
+  function cyl(m, x, z, r0, r1, y0, y1, n = 8) {
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2, p = (an, r, y) => [x + Math.cos(an) * r, y, z + Math.sin(an) * r];
+      quad(m, p(a, r0, y0), p(b, r0, y0), p(b, r1, y1), p(a, r1, y1)); tri(m, [[x, y1, z], p(a, r1, y1), p(b, r1, y1)]);
+    }
+  }
+  function flowers(x0, x1, z0, z1) { // กระบะดอกไม้ขอบปูน
+    box(stone, x0, x1, 0, .35, z0, z1, true); box(soil, x0 + .12, x1 - .12, .35, .4, z0 + .12, z1 - .12);
+    for (let x = x0 + .3; x < x1 - .2; x += .38) for (let z = z0 + .3; z < z1 - .2; z += .38) { cyl(leaf, x, z, .17, .05, .4, .58, 5); cyl(mat([0xf2c230, 0xe0457b, 0xf4f1ea, 0xe2532f][Math.floor(rnd() * 4)]), x, z, .07, .09, .58, .65, 5); }
+  }
+  function stoneTable(x, z) { // โต๊ะม้าหินอ่อน
+    cyl(stone, x, z, .18, .14, 0, .72); cyl(stone, x, z, .7, .7, .72, .82, 12); solid(x - .7, x + .7, z - .7, z + .7, 0, .82);
+    for (const [a, b] of [[1.15, 0], [-1.15, 0], [0, 1.15], [0, -1.15]]) { cyl(stone, x + a, z + b, .12, .12, 0, .42); cyl(stone, x + a, z + b, .3, .3, .42, .5, 10); }
+  }
+  function lamp(x, z) { cyl(metal, x, z, .09, .06, 0, 3.4, 6); cyl(dark, x, z, .16, .16, 0, .3, 6); cyl(mat(0xfff1b8), x, z, .14, .22, 3.4, 3.75); cyl(dark, x, z, .3, .05, 3.75, 3.98); solid(x - .12, x + .12, z - .12, z + .12, 0, 3.4); }
+
+  // พื้นที่โล่งหลังห้องดนตรี: ทางเดินปูบล็อก (เว้นให้เดินผ่านได้) สวนเกษตร ศาลา ม้าหิน ตะกร้อ ที่จอดรถ
+  const walk = mat(0xcfc6b6, paving, .6);
+  plane(walk, -86, -83.4, -94, -31, .06); plane(walk, -113, -86, -65, -62.6, .065);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
+    const x = -111 + i * 7.6, z = -91 + j * 11.5;
+    box(wood(0x8a5a32), x, x + 6, 0, .3, z, z + 8, true); box(soil, x + .15, x + 5.85, .3, .34, z + .15, z + 7.85);
+    for (let a = .7; a < 5.8; a += 1.1) for (let b = .6; b < 7.8; b += .7) cyl(mat([0x4f9e3c, 0x7cbf45, 0x2f7d3a][(i + j) % 3]), x + a, z + b, .24, .06, .34, .55 + ((i + j) % 3) * .15, 6);
+  }
+  sign('สวนเกษตรพอเพียง', -99.5, 1.5, -66.2, 4, .6, '#1f6b3a', '#fff'); for (const a of [-101.3, -97.7]) box(wood(0x6a4426), a - .06, a + .06, 0, 1.25, -66.18, -66.06);
+  sala(-112.5, -60, 'ศาลาเรียนรู้'); stoneTable(-103, -59.5); stoneTable(-97, -59.5); stoneTable(-91, -59.5);
+  // ลานตะกร้อ
+  plane(mat(0x2f7a67, concrete, .4), -103, -89.6, -55.5, -49.4, .07);
+  for (const z of [-55.5, -49.4]) plane(line, -103, -89.6, z - .04, z + .04, .08);
+  for (const x of [-103, -96.3, -89.6]) plane(line, x - .04, x + .04, -55.5, -49.4, .08);
+  for (const z of [-55.7, -49.2]) box(metal, -96.36, -96.24, 0, 1.6, z - .06, z + .06, true);
+  box(line, -96.32, -96.28, 1.47, 1.52, -55.7, -49.2); box(dark, -96.31, -96.29, .9, .93, -55.7, -49.2);
+  for (let z = -55.5; z < -49.3; z += .22) box(dark, -96.31, -96.29, .93, 1.47, z, z + .02);
+  // โรงจอดมอเตอร์ไซค์
+  plane(mat(0x9d9a94, concrete, .4), -113, -95, -37.6, -32.6, .06);
+  for (let x = -112.8; x <= -95; x += 4.4) for (const z of [-37.3, -33]) box(metal, x - .07, x + .07, 0, z < -35 ? 2.3 : 2.7, z - .07, z + .07, true);
+  quad(mat(0x3a6fb0, zinc, .5), [-113.4, 2.3, -37.9], [-94.6, 2.3, -37.9], [-94.6, 2.75, -32.4], [-113.4, 2.75, -32.4]);
+  for (let i = 0, x = -111.8; x < -96; i++, x += 1.5) {
+    const c = mat([0xc0392b, 0x2c3e50, 0x2980b9, 0xecf0f1][i % 4]);
+    for (const z of [-36, -34.8]) box(dark, x - .07, x + .07, .02, .55, z - .27, z + .27);
+    box(c, x - .17, x + .17, .35, .7, -35.9, -34.9); box(dark, x - .14, x + .14, .7, .8, -35.9, -35.3); box(c, x - .14, x + .14, .65, 1, -35, -34.75); box(metal, x - .3, x + .3, 1, 1.05, -34.9, -34.84);
+    solid(x - .3, x + .3, -36.3, -34.5, 0, 1.05);
+  }
+
+  // ลานเสาธง (จุดเดิม): ฐานซ้อนชั้น เสากลม ยอดทอง ธงพลิ้ว
+  const FX = (480 - 360) * .39, FZ = 30.4;
+  cyl(stone, FX, FZ, 1, 1, .8, 1.15, 8); cyl(gold, FX, FZ, .82, .82, 1.15, 1.23, 8); cyl(stone, FX, FZ, .68, .6, 1.23, 1.6, 8); cyl(gold, FX, FZ, .3, .18, 1.6, 1.85);
+  cyl(mat(0xdfe3e6), FX, FZ, .11, .06, 1.6, 13, 10); cyl(gold, FX, FZ, .06, .2, 13, 13.2); cyl(gold, FX, FZ, .2, .02, 13.2, 13.5);
+  solid(FX - 1, FX + 1, FZ - 1, FZ + 1, .8, 1.6); solid(FX - .12, FX + .12, FZ - .12, FZ + .12, 1.6, 13);
+  {
+    const t = canvas(300, 200, g => [['#a51931', 0, 1], ['#f4f5f8', 1, 1], ['#2d2a4a', 2, 2], ['#f4f5f8', 4, 1], ['#a51931', 5, 1]].forEach(([c, a, n]) => { g.fillStyle = c; g.fillRect(0, a * 200 / 6, 300, n * 200 / 6 + 1); }));
+    const geo = new T.PlaneGeometry(3.6, 2.4, 18, 6); geo.translate(1.8, 0, 0);
+    const base = geo.attributes.position.array.slice();
+    const flag = new T.Mesh(geo, new T.MeshLambertMaterial({ map: t, side: T.DoubleSide }));
+    flag.position.set(FX + .08, 11.7, FZ);
+    flag.onBeforeRender = () => { const p = geo.attributes.position, s = performance.now() / 260; for (let i = 0; i < p.count; i++) { const x = base[i * 3]; p.setZ(i, Math.sin(x * 2.1 - s) * .09 * x); p.setY(i, base[i * 3 + 1] - x * x * .012); } p.needsUpdate = true; };
+    root.add(flag); MapOpt.add(flag, root, { box: new T.Box3(new T.Vector3(FX, 10, FZ - 1), new T.Vector3(FX + 4, 13, FZ + 1)) });
+  }
+  for (const a of [-1, 1]) for (const b of [-1, 1]) flowers(FX + a * 5.2 - 1, FX + a * 5.2 + 1, FZ + b * 2.4 - .8, FZ + b * 2.4 + .8);
+
+  // สนามบาส สนามบอล โรงอาหาร สระบัว ไฟทางเดิน
+  for (const z of [-48.6, -34.5, -20.4]) plane(line, -21.6, -4.3, z - .05, z + .05, .095);
+  for (const x of [-21.6, -4.3]) plane(line, x - .05, x + .05, -48.6, -20.4, .095);
+  for (const [z, s] of [[-46.8, 1], [-22.2, -1]]) for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; box(mat(0xe2622a), -13.26 + Math.cos(a) * .35 - .06, -13.26 + Math.cos(a) * .35 + .06, 2.9, 2.95, z + s * .45 + Math.sin(a) * .35 - .06, z + s * .45 + Math.sin(a) * .35 + .06); }
+  for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2, b = (i + 1) / 48 * Math.PI * 2, p = (an, r) => [-44.5 + Math.cos(an) * r, .125, 19 + Math.sin(an) * r]; quad(line, p(a, 7), p(b, 7), p(b, 7.15), p(a, 7.15)); }
+  plane(line, -77, -12, 18.93, 19.08, .12);
+  for (let x = -56.6; x < -25; x += 5) for (let z = -93.6; z < -71; z += 4) for (const s of [-.45, 1.45]) { cyl(metal, x + .5, z + s, .06, .06, 0, .42, 5); cyl(mat(0xd8452f), x + 1.2, z + s, .22, .22, .42, .48, 8); cyl(mat(0x2a6fb5), x + .5, z + s, .22, .22, .42, .48, 8); cyl(metal, x + 1.2, z + s, .06, .06, 0, .42, 5); }
+  for (let i = 0; i < 38; i++) {
+    const x = 23 + rnd() * 64, z = -108 + rnd() * 23, r = .35 + rnd() * .35;
+    cyl(mat(i % 2 ? 0x3f8f45 : 0x57a84a), x, z, r, r, .09, .12, 9);
+    if (!(i % 3)) { cyl(mat(0xf08ab4), x, z, .06, .24, .12, .32, 7); cyl(gold, x, z, .07, .04, .2, .34, 5); }
+  }
+  for (const [x, z] of [[11.4, -95], [9.6, -74], [8, -45], [6, -6], [5, 13], [-3.5, -80], [-5, -36], [-6.5, 4]]) lamp(x, z);
+  models('coconut_palm', [[-115, -88], [-115, -72], [-115, -46], [-91, -95]], .75, false);
+  models('mango_tree', [[-113.5, -66], [-89, -34], [-106, -26]], .8, true);
+  models('banana_plant', [[-114, -94], [-111, -95], [-89, -92], [-88.5, -76]], .65, false);
+  inSchool = false; RY = ROAD; Y = 1.4;
+
   // สร้าง mesh จากสามเหลี่ยมที่เก็บไว้
   let triangles = 0;
   for (const b of bins.values()) {
@@ -220,6 +303,8 @@ window.buildThaiTown = function (MAP) {
   const mango = [[-46, 38], [-18, 36], [-9, 44], [22, 38], [57, 37], [95, 37], [110, 44]];
   const banana = [[-53, 39], [-41.5, 41], [-29, 39], [46.5, 40], [72, 38], [98.5, 40], [9, 43], [38, 44]];
   function models(file, spots, height, shadow) {
+    // คำนวณตำแหน่งทันที: โมเดลโหลดเสร็จทีหลังซึ่งกรอบพิกัดอาจเปลี่ยนไปแล้ว
+    const base = Y, at = spots.map(([u, v, turn]) => [...world(u, v), turn]);
     new T.GLTFLoader().load('assets/thai/' + file + '.glb', gltf => {
       gltf.scene.updateMatrixWorld(true);
       gltf.scene.traverse(o => {
@@ -228,7 +313,7 @@ window.buildThaiTown = function (MAP) {
         if (mm.map) mm.map.encoding = T.LinearEncoding;
         const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
         const im = new T.InstancedMesh(g, mm, spots.length), d = new T.Object3D();
-        spots.forEach(([u, v, turn], i) => { const [x, z] = world(u, v); d.position.set(x, Y, z); d.rotation.y = turn === undefined ? i * 2.4 : turn; d.scale.setScalar(height * (turn === undefined ? 1 + (i % 3) * .08 : 1)); d.updateMatrix(); im.setMatrixAt(i, d.matrix); });
+        at.forEach(([x, z, turn], i) => { d.position.set(x, base, z); d.rotation.y = turn === undefined ? i * 2.4 : turn; d.scale.setScalar(height * (turn === undefined ? 1 + (i % 3) * .08 : 1)); d.updateMatrix(); im.setMatrixAt(i, d.matrix); });
         im.castShadow = shadow; root.add(im); MapOpt.instanced(im, false);
       });
     }, undefined, e => console.error('โหลดโมเดลไม่สำเร็จ: ' + file, e));
@@ -242,9 +327,9 @@ window.buildThaiTown = function (MAP) {
   models('market_umbrella', [[12, 28, 0], [17, 28, 0], [43, 27, 0]], 1, true);
 
   // ---------- การชน: เพิ่มจากของเดิม ----------
-  const inside = (u, v, y0, y1, r) => solids.some(s => u + r > s[0] && u - r < s[1] && v + r > s[2] && v - r < s[3] && y0 < s[5] && y1 > s[4]);
+  const inside = (list, u, v, y0, y1, r) => list.some(s => u + r > s[0] && u - r < s[1] && v + r > s[2] && v - r < s[3] && y0 < s[5] && y1 > s[4]);
   const blocked = MAP.blocked.bind(MAP), cam = MAP.camBlocked.bind(MAP);
-  MAP.blocked = (x, z, py, fx, fz, tall) => { if (blocked(x, z, py, fx, fz, tall)) return true; const [u, v] = local(x, z); return v > 20 && inside(u, v, py + .45, py + (tall || 1.7), .3); };
-  MAP.camBlocked = (x, y, z) => { if (cam(x, y, z)) return true; const [u, v] = local(x, z); return v > 20 && inside(u, v, y - .15, y + .15, .15); };
-  return { root, solids, triangles, world, map: MAP };
+  MAP.blocked = (x, z, py, fx, fz, tall) => { if (blocked(x, z, py, fx, fz, tall)) return true; if (inside(yard, x, z, py + .45, py + (tall || 1.7), .3) && !inside(yard, fx, fz, py + .45, py + (tall || 1.7), .3)) return true; const [u, v] = local(x, z); return v > 20 && inside(solids, u, v, py + .45, py + (tall || 1.7), .3); };
+  MAP.camBlocked = (x, y, z) => { if (cam(x, y, z)) return true; if (inside(yard, x, z, y - .15, y + .15, .15)) return true; const [u, v] = local(x, z); return v > 20 && inside(solids, u, v, y - .15, y + .15, .15); };
+  return { root, solids, yard, triangles, world: (u, v) => [u * COS + v * SIN, Z0 - u * SIN + v * COS], map: MAP };
 };

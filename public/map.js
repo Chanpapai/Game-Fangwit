@@ -170,8 +170,7 @@ shed('ห้องครู',372,404,904,932,0xf5dbe8,0xc04f8f);shed('ห้อ�
 flat(X(432),X(528),Z(920),Z(970),.08,0xbdb9ae);
 {const x=X(480),z=30.4;
  [[4,3,.4,0xd8d5cc],[3,2,.8,0xeceae3]].forEach(([a,b,h,c])=>{box(x-a,x+a,h-.4,h,z-b,z+b,c);floor(x-a,x+a,z-b,z+b,h)});
- box(x-.6,x+.6,.8,1.4,z-.6,z+.6,0x2646a8,true);box(x-.09,x+.09,1.4,13,z-.09,z+.09,0xdddddd,true);box(x-.16,x+.16,13,13.25,z-.16,z+.16,0xd4a53a);
- let y=12.9;[[0xc0272d,1],[0xffffff,1],[0x21358c,2],[0xffffff,1],[0xc0272d,1]].forEach(([c,n])=>{box(x+.09,x+3.2,y-n*.33,y,z-.04,z+.04,c);y-=n*.33})}
+ /* เสาและธง สร้างใน thai.js */}
 flat(X(303),X(350),Z(725),Z(798),.08,0xb4553f);[730,793].forEach(p=>{box(X(326)-.1,X(326)+.1,0,3,Z(p)-.1,Z(p)+.1,0x444444,true);box(X(326)-.9,X(326)+.9,2.7,3.8,Z(p)-.05,Z(p)+.05,0xffffff)});
 G='building_2_demolished';flat(X(386),X(558),Z(724),Z(782),.08,0xa8794f);
 for(let i=0;i<60;i++)flat(X(390)+(i*37%63),X(390)+(i*37%63)+1.5,Z(728)+(i*17%19),Z(728)+(i*17%19)+1,.1,i%3?0x96693f:0xbb8d60);
