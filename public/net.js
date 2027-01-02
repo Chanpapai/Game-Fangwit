@@ -35,17 +35,19 @@
   const peers = new Map(); let mic = null, ctx = null, talking = false, range = 1, holdMode = false, ice = [{ urls: 'stun:stun.l.google.com:19302' }];
   fetch('/api/ice').then(r => r.json()).then(l => ice = l).catch(() => {});
   const audio = () => { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); return ctx; };
-  addEventListener('pointerdown', audio); addEventListener('keydown', audio);
+  // มือถือยอมให้เริ่มเล่นเสียงหลังผู้ใช้แตะจอเท่านั้น (นับตอนยกนิ้ว) จึงลองเล่นใหม่ทุกครั้งที่แตะ
+  function unlock() { if (ctx) audio(); peers.forEach(play); }
+  function play(p) { if (p.el && p.el.paused) p.el.play().then(() => { p.blocked = false; }).catch(() => { p.blocked = true; }); }
+  for (const n of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, unlock, true);
   function peer(id) {
     let p = peers.get(id); if (p) return p;
     const pc = new RTCPeerConnection({ iceServers: ice });
-    p = { pc, sender: null, track: null, gain: null, el: null, queue: Promise.resolve() }; peers.set(id, p);
+    p = { pc, sender: null, track: null, el: null, blocked: false, queue: Promise.resolve() }; peers.set(id, p);
     pc.onicecandidate = e => { if (e.candidate) send({ rtc: { to: id, data: { ice: e.candidate } } }); };
     pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') drop(id); };
+    // เล่นด้วย <audio> ตรงๆ (ไม่ผ่าน WebAudio ซึ่งมือถือมักปิดเสียงไว้) ความดังตามระยะตั้งที่ volume
     pc.ontrack = e => {
-      const s = new MediaStream([e.track]), c = audio();
-      p.el = new Audio(); p.el.muted = true; p.el.srcObject = s; p.el.play().catch(() => {}); // Chrome ต้องมีตัวเล่นถึงจะส่งเสียงเข้า WebAudio
-      p.gain = c.createGain(); p.gain.gain.value = 0; c.createMediaStreamSource(s).connect(p.gain).connect(c.destination);
+      p.el = new Audio(); p.el.autoplay = true; p.el.playsInline = true; p.el.muted = true; p.el.srcObject = new MediaStream([e.track]); play(p);
     };
     return p;
   }
@@ -54,7 +56,7 @@
     if (!p.track) { p.track = mic.getAudioTracks()[0].clone(); p.track.enabled = false; }
     p.sender.replaceTrack(p.track).catch(e => console.error(e));
   }
-  function drop(id) { const p = peers.get(id); if (!p) return; if (p.track) p.track.stop(); if (p.gain) p.gain.disconnect(); p.pc.close(); peers.delete(id); }
+  function drop(id) { const p = peers.get(id); if (!p) return; if (p.track) p.track.stop(); if (p.el) p.el.srcObject = null; p.pc.close(); peers.delete(id); }
   function syncPeers() {
     const ids = new Set(NET.list.map(a => a.id));
     for (const [id, p] of peers) { if (ids.has(id)) p.listed = true; else if (p.listed) drop(id); }
@@ -81,14 +83,24 @@
       const d = me ? Math.hypot(a.pos[0] - me.x, a.pos[1] - me.y, a.pos[2] - me.z) : Infinity;
       if (p.track) p.track.enabled = active && talking && d < RANGES[range][1];
       const r = a.vr || 10;
-      if (p.gain) p.gain.gain.value = active ? Math.max(0, Math.min(1, (r - d) / (r * 0.6))) : 0;
+      if (p.el) {
+        const v = active ? Math.max(0, Math.min(1, (r - d) / (r * 0.6))) : 0;
+        p.el.volume = v; p.el.muted = v === 0; // iPhone ปรับ volume ไม่ได้ จึงใช้ muted ตัดเสียงนอกระยะ
+      }
     }
+    // บอกสถานะการเชื่อมเสียง จะได้รู้ว่าติดที่เครือข่ายหรือที่การเล่นเสียง
+    const all = [...peers.values()], ok = all.filter(p => p.pc.connectionState === 'connected').length;
+    status.style.display = all.length ? 'block' : 'none';
+    status.textContent = all.some(p => p.blocked) ? '🔈 แตะจอ 1 ครั้งเพื่อเปิดเสียง' : ok ? '🔊 เชื่อมเสียงแล้ว ' + ok + '/' + all.length : '⚠️ ยังเชื่อมเสียงกับเพื่อนไม่ได้';
   }, 100);
 
   const bar = document.createElement('div');
   bar.style.cssText = 'position:fixed;left:14px;top:60px;z-index:20;display:none;gap:6px;flex-wrap:wrap;max-width:70vw';
   const button = () => { const b = document.createElement('button'); b.type = 'button'; b.style.cssText = 'padding:9px 12px;border-radius:20px;border:1px solid #fff6;background:#0f172acc;color:#fff;font:600 13px sans-serif;touch-action:none;cursor:pointer'; bar.appendChild(b); return b; };
   const micBtn = button(), rangeBtn = button(), modeBtn = button();
+  const status = document.createElement('div'); status.id = 'voice-status';
+  status.style.cssText = 'display:none;flex-basis:100%;font:600 12px sans-serif;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none'; bar.appendChild(status);
+  let ringUntil = 0; // วงระยะไมค์โชว์ชั่วครู่ตอนกดปรับระยะ
   const micImg = document.createElement('img'); micImg.draggable = false; micImg.style.cssText = 'display:block;width:calc(56px * var(--bs, 1));height:calc(56px * var(--bs, 1));pointer-events:none';
   micBtn.appendChild(micImg); micBtn.style.cssText = 'padding:0;border:0;background:none;touch-action:none;cursor:pointer';
   function paint() {
@@ -111,14 +123,18 @@
     if (on && !mic) {
       if (asking) return; asking = true;
       try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
-      catch (e) { asking = false; wanted = false; alert('เปิดไมค์ไม่ได้ ให้อนุญาตไมค์ในเบราว์เซอร์ (เครื่องของโรงเรียนอาจปิดไว้)'); return; }
+      catch (e) {
+        asking = false; wanted = false; console.error(e);
+        const why = { NotAllowedError: 'ไมค์ถูกบล็อก: กดไอคอนหน้าช่องที่อยู่เว็บ > ไมโครโฟน > อนุญาต แล้วรีเฟรช ถ้ากดเปลี่ยนไม่ได้ แปลว่าผู้ดูแลเครื่องปิดไว้', NotFoundError: 'ไม่พบไมโครโฟนในเครื่องนี้', NotReadableError: 'แอปหรือแท็บอื่นใช้ไมค์อยู่ หรือสวิตช์ไมค์ของเครื่องปิดอยู่' };
+        alert('เปิดไมค์ไม่ได้ (' + (e.name || 'Error') + ')\n' + (why[e.name] || 'ลองรีเฟรชหน้าเกมแล้วเปิดใหม่') + '\nยังฟังเสียงเพื่อนได้ตามปกติ'); return;
+      }
       asking = false; peers.forEach(attach);
     }
     talking = wanted; paint();
   }
   micBtn.onpointerdown = e => { e.preventDefault(); if (holdMode) { micBtn.setPointerCapture(e.pointerId); talk(true); } else talk(!talking); };
   micBtn.onpointerup = micBtn.onpointercancel = () => { if (holdMode) talk(false); };
-  tap(rangeBtn, () => { range = (range + 1) % RANGES.length; paint(); rangeBtn.blur(); });
+  tap(rangeBtn, () => { range = (range + 1) % RANGES.length; ringUntil = performance.now() + 4000; paint(); rangeBtn.blur(); });
   tap(modeBtn, () => { holdMode = !holdMode; talk(false); modeBtn.blur(); });
   const typing = e => /INPUT|TEXTAREA/.test(e.target.tagName);
   addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat && active && !typing(e)) talk(holdMode || !talking); });
@@ -131,14 +147,18 @@
     const g = new THREE.Group(), c = document.createElement('canvas'), x = c.getContext('2d');
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.7, 10), new THREE.MeshLambertMaterial({ color: 0x35a8f5 })); body.position.y = 0.85;
     c.width = 256; c.height = 64; x.font = 'bold 32px sans-serif'; x.textAlign = 'center'; x.fillStyle = '#fff'; x.strokeStyle = '#000'; x.lineWidth = 5; x.strokeText(name, 128, 44); x.fillText(name, 128, 44);
-    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c) })); tag.scale.set(2, 0.5, 1); tag.position.y = 2.1;
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c) })); tag.scale.set(1.15, 0.29, 1);
     const bg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x17131a })), fg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xe0245e }));
-    bg.scale.set(0.84, 0.11, 1); bg.position.y = 1.92; fg.center.set(0, 0.5); fg.scale.set(0.8, 0.07, 1); fg.position.y = 1.92; fg.renderOrder = 1; fg.material.depthTest = false;
-    g.userData.setHp = h => { fg.scale.x = Math.max(0.001, 0.8 * h / 100); fg.center.x = 0.4 / fg.scale.x; };
-    g.add(body, tag, bg, fg); scene.add(g); return g;
+    bg.scale.set(0.5, 0.065, 1); fg.center.set(0, 0.5); fg.scale.set(0.47, 0.04, 1); fg.renderOrder = 1; fg.material.depthTest = false;
+    g.userData.setHp = h => { fg.scale.x = Math.max(0.001, 0.47 * h / 100); fg.center.x = 0.235 / fg.scale.x; };
+    const spk = g.userData.speaker = ACT.speaker();
+    // วางชื่อ หลอดเลือด และลำโพงให้พอดีเหนือหัวตามความสูงของตัวละคร
+    g.userData.place = h => { bg.position.y = fg.position.y = h + 0.09; tag.position.y = h + 0.2; spk.position.y = h + 0.41; };
+    g.userData.place(1.8);
+    g.add(body, tag, bg, fg, spk); scene.add(g); return g;
   }
   window.NET = { list: [], doors: {},
-    voice, ringRadius: () => active && talking ? RANGES[range][1] : 0,
+    voice, ringRadius: () => active && performance.now() < ringUntil ? RANGES[range][1] : 0,
     setActive(on) { active = on; bar.style.display = on ? 'flex' : 'none'; if (!on) talk(false); },
     setMap(m) { map = m; },
     hit() {
@@ -175,12 +195,13 @@
         const cfg = { gender: a.g, costume: a.c, parts: {}, tints: { hair: a.h || '#ffffff', skin: a.s || '#ffffff' } }, key = [a.c, a.g, a.h, a.s].join();
         if (a.c && o.key !== key && api.ready(cfg)) {
           if (o.mesh) o.g.remove(o.mesh); else o.g.remove(o.g.children[0]); // placeholder goes once the model is loaded
-          o.mesh = api.build(cfg); o.g.add(o.mesh); o.key = key;
+          o.mesh = api.build(cfg); o.g.add(o.mesh); o.key = key; o.g.userData.place(o.mesh.userData.height || 1.8);
         }
         // glide between the 10 updates per second
         const k = Math.min(1, api.dt * 12);
         o.g.position.x += (a.pos[0] - o.g.position.x) * k; o.g.position.y += (a.pos[1] - o.g.position.y) * k; o.g.position.z += (a.pos[2] - o.g.position.z) * k;
         o.g.userData.setHp(a.hp === undefined ? 100 : a.hp);
+        ACT.talking(o.g.userData.speaker, a.m || 0);
         const turn = a.pos[3] - o.g.rotation.y; o.g.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
         if (o.mesh && o.mesh.userData.mixer) {
           api.play(o.mesh, a.a, a.v);

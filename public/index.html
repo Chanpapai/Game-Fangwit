@@ -1157,7 +1157,7 @@ body:has(#modal-settings.editing) #screen-game{z-index:10}
     const walkBtn=actionBtn('m-btn-walk','เดิน'), gestureBtn=actionBtn('m-btn-gesture','ท่าทาง');
     const gestureMenu=document.createElement('div');gestureMenu.id='gesture-menu';document.body.append(actionBar,gestureMenu);
     const pointBtn=document.createElement('button');pointBtn.type='button';pointBtn.className='m-btn';pointBtn.id='g-point';gestureMenu.appendChild(pointBtn);
-    let pointing=false;
+    let pointing=false, myIcon=null;
     function setPoint(on){pointing=on;pointBtn.textContent=on?'✋ เลิกชี้':'👉 ชี้นิ้ว';gestureBtn.classList.toggle('active',on);gestureMenu.style.display='none';}
     setPoint(false);
     press(gestureBtn,()=>{gestureMenu.style.display=gestureMenu.style.display==='flex'?'none':'flex';});
@@ -1172,11 +1172,11 @@ body:has(#modal-settings.editing) #screen-game{z-index:10}
     // ใช้เวลาของการกดจริง (timeStamp) เครื่องช้าจะได้ไม่นับพลาด
     press(walkBtn,e=>{
       downAt=e.timeStamp;
-      if(downAt-tapAt<400){tapAt=0;downAt=0;toggleCrouch();return;}
-      walkTimer=setTimeout(()=>{mobileInput.walk=true;},220);
+      if(downAt-tapAt<700){tapAt=0;downAt=0;toggleCrouch();return;}
+      walkTimer=setTimeout(()=>{mobileInput.walk=true;},400);
     },e=>{
       clearTimeout(walkTimer);mobileInput.walk=false;
-      if(downAt&&e.timeStamp-downAt<250) tapAt=e.timeStamp; downAt=0;
+      if(downAt&&e.timeStamp-downAt<400) tapAt=e.timeStamp; downAt=0;
     });
     press(document.getElementById('m-btn-punch'),()=>punch());
 
@@ -1743,6 +1743,9 @@ body:has(#modal-settings.editing) #screen-game{z-index:10}
         if (window.NET) { NET.look = look; NET.point = pointing && vit.hp > 0; }
         ACT.showRing(scene, MAP, st.pos, window.NET ? NET.ringRadius() : 0);
         walkBtn.classList.toggle('active', st.crouching);
+        if (!myIcon) scene.add(myIcon = ACT.speaker());
+        myIcon.position.set(st.pos.x, st.pos.y + (playerMesh.userData.height || 1.8) + 0.18, st.pos.z);
+        ACT.talking(myIcon, mouth, APP.camMode === 'third');
 
         // Camera Positioning + Wall Collision
         const stand = Math.min(1.58, (playerMesh.userData.height || 1.85) * 0.86);

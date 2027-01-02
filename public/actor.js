@@ -191,5 +191,27 @@
     p.needsUpdate = true;
   }
 
-  window.ACT = { setup, update, showRing, ringState: () => ring && { visible: ring.visible, radius: ring.userData.radius } };
+  // รูปลำโพงเล็กๆ เหนือหัวคนที่กำลังพูด
+  let icon = null;
+  function speaker() {
+    if (!icon) {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const x = c.getContext('2d');
+      x.fillStyle = '#16a34a'; x.beginPath(); x.arc(32, 32, 30, 0, Math.PI * 2); x.fill();
+      x.fillStyle = x.strokeStyle = '#fff'; x.lineWidth = 4; x.lineCap = 'round';
+      x.beginPath(); x.moveTo(13, 25); x.lineTo(21, 25); x.lineTo(32, 15); x.lineTo(32, 49); x.lineTo(21, 39); x.lineTo(13, 39); x.closePath(); x.fill();
+      for (const r of [8, 16]) { x.beginPath(); x.arc(33, 32, r, -0.8, 0.8); x.stroke(); }
+      icon = new THREE.CanvasTexture(c);
+    }
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: icon, depthTest: false }));
+    s.scale.set(0.2, 0.2, 1); s.renderOrder = 4; s.visible = false; return s;
+  }
+  // ค้างไว้ครู่หนึ่ง ไอคอนจะได้ไม่กะพริบตอนเว้นคำ
+  function talking(sprite, level, on = true) {
+    const now = performance.now();
+    if (level > 0.05) sprite.userData.until = now + 500;
+    sprite.visible = on && now < (sprite.userData.until || 0);
+  }
+
+  window.ACT = { setup, update, showRing, speaker, talking, ringState: () => ring && { visible: ring.visible, radius: ring.userData.radius } };
 })();
