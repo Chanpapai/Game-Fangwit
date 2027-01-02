@@ -85,7 +85,7 @@
       const r = a.vr || 10;
       if (p.el) {
         const v = active ? Math.max(0, Math.min(1, (r - d) / (r * 0.6))) : 0;
-        p.el.volume = v; p.el.muted = v === 0; // iPhone ปรับ volume ไม่ได้ จึงใช้ muted ตัดเสียงนอกระยะ
+        p.el.volume = v * volume / 100; p.el.muted = v === 0; // iPhone ปรับ volume ไม่ได้ จึงใช้ muted ตัดเสียงนอกระยะ
       }
     }
     // บอกสถานะการเชื่อมเสียง จะได้รู้ว่าติดที่เครือข่ายหรือที่การเล่นเสียง
@@ -97,7 +97,13 @@
   const bar = document.createElement('div');
   bar.style.cssText = 'position:fixed;left:14px;top:60px;z-index:20;display:none;gap:6px;flex-wrap:wrap;max-width:70vw';
   const button = () => { const b = document.createElement('button'); b.type = 'button'; b.style.cssText = 'padding:9px 12px;border-radius:20px;border:1px solid #fff6;background:#0f172acc;color:#fff;font:600 13px sans-serif;touch-action:none;cursor:pointer'; bar.appendChild(b); return b; };
-  const micBtn = button(), rangeBtn = button(), modeBtn = button();
+  const micBtn = button(), rangeBtn = button(), modeBtn = button(), volBtn = button();
+  volBtn.id = 'voice-volume';
+  // ความดังเสียงเพื่อนที่ได้ยิน (เก็บไว้ในเครื่องนี้)
+  const VOLUMES = [25, 50, 75, 100];
+  let volume = 50;
+  try { const v = Number(localStorage.getItem('fw_voice_volume')); if (VOLUMES.includes(v)) volume = v; } catch (e) {}
+  tap(volBtn, () => { volume = VOLUMES[(VOLUMES.indexOf(volume) + 1) % VOLUMES.length]; try { localStorage.setItem('fw_voice_volume', volume); } catch (e) {} paint(); volBtn.blur(); });
   const status = document.createElement('div'); status.id = 'voice-status';
   status.style.cssText = 'display:none;flex-basis:100%;font:600 12px sans-serif;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none'; bar.appendChild(status);
   let ringUntil = 0; // วงระยะไมค์โชว์ชั่วครู่ตอนกดปรับระยะ
@@ -108,6 +114,7 @@
     micBtn.title = micImg.alt = talking ? 'กำลังพูด (T)' : holdMode ? 'กดค้างเพื่อพูด (T)' : 'ปิดไมค์ (T)';
     rangeBtn.textContent = '📢 ' + RANGES[range][0] + ' ' + RANGES[range][1] + ' ม.';
     modeBtn.textContent = 'โหมด: ' + (holdMode ? 'กดค้าง' : 'กดเปิด/ปิด');
+    volBtn.textContent = '🔉 เสียงเพื่อน ' + volume + '%';
   }
   let wanted = false, asking = false, meter = null, wave = null;
   // ความดังเสียงไมค์ตัวเอง 0..1 ใช้ขยับปาก
