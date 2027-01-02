@@ -235,6 +235,7 @@ function setDoor(id,open){const d=doors.find(d=>d.id===id);if(!d||d.open===open)
 function segD(x,z,[a,b]){const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz)));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)}
 const hit=(x,z,y,c,t=1.7)=>x+.3>c.x0&&x-.3<c.x1&&z+.3>c.z0&&z-.3<c.z1&&y+.45<c.y1&&y+t>c.y0;
 return {
+ root:scene, groups, hAt,
  spawn:{x:-2,y:RH,z:84}, doors, defaults, setDoor,
  floorAt(x,z,y){let h=hAt(x,z);for(const s of surf)if(x>=s.x0&&x<=s.x1&&z>=s.z0&&z<=s.z1){const v=s.h(x);if(v<=y+.5&&v>h)h=v}return h},
  // (fx,fz) = ตำแหน่งปัจจุบัน: ถ้าติดในประตูที่เพื่อนเพิ่งปิด ให้เดินออกได้

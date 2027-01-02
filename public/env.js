@@ -94,11 +94,13 @@ window.decorateMap = function (ctx) {
     const m = new T.InstancedMesh(g, vmat, list.length), o = new T.Object3D();
     list.forEach(([x, z, h, turn], i) => { o.position.set(x, hAt(x, z), z); o.rotation.y = turn * 2.4; o.scale.setScalar(h); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
     m.castShadow = shadow; m.frustumCulled = false; root.add(m);
+    return m;
   }
   fetch('assets/env/models.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
-    place(d.pine, trees.map(([x, z], i) => [x, z, 6.2 + (i % 4) * 0.5, i]).filter((_, i) => i % 3 === 1), true);
-    place(d.rounded, trees.map(([x, z], i) => [x, z, 5.4 + (i % 4) * 0.4, i]).filter((_, i) => i % 3 !== 1), true);
-    for (const k in spots) place(d[k], spots[k], k !== 'extinguisher');
+    const pine = place(d.pine, trees.map(([x, z], i) => [x, z, 6.2 + (i % 4) * 0.5, i]).filter((_, i) => i % 3 === 1), true);
+    const round = place(d.rounded, trees.map(([x, z], i) => [x, z, 5.4 + (i % 4) * 0.4, i]).filter((_, i) => i % 3 !== 1), true);
+    if (window.MapOpt) { MapOpt.instanced(pine, true); MapOpt.instanced(round, true); }
+    for (const k in spots) { const m = place(d[k], spots[k], k !== 'extinguisher'); if (window.MapOpt) MapOpt.instanced(m, false); }
     groups.trees.visible = false; // ต้นไม้เดิมยังอยู่ แค่ซ่อนเมื่อโมเดลใหม่โหลดสำเร็จ
   }).catch(e => console.error('โหลดโมเดลไม่สำเร็จ ใช้ต้นไม้เดิม:', e));
   return spots;

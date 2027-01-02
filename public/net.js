@@ -10,6 +10,8 @@
   document.body.appendChild(box);
   let token; try { token = localStorage.getItem('fw_token'); } catch (e) {}
   let ws, myId, last = 0, me = null, map = null, active = false; const others = new Map(), hold = {};
+  const frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4(), ball = new THREE.Sphere(new THREE.Vector3(), 1.6);
+  let frame = 0;
   const send = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 
   function enter() {
@@ -195,6 +197,9 @@
         send({ x: p.pos.x, y: p.pos.y, z: p.pos.z, r: p.rotY, c: c.costume, g: c.gender, h: t.hair, s: t.skin, a: this.anim, v: this.rate, p: this.punch, vr: RANGES[range][1], ly: this.look && this.look[0], lp: this.look && this.look[1], pt: !!this.point, m: Math.round(voice() * 100) / 100 });
       }
       const ids = new Set(this.list.map(a => a.id));
+      // LOD ของเพื่อน: นอกระยะไม่วาด, ไกลขยับห่างลง, นอกจอไม่คำนวณท่า
+      frame++;
+      frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(api.camera.projectionMatrix, api.camera.matrixWorldInverse));
       for (const [id, o] of others) if (!ids.has(id)) { scene.remove(o.g); others.delete(id); }
       for (const a of this.list) {
         let o = others.get(a.id);
@@ -210,9 +215,17 @@
         o.g.userData.setHp(a.hp === undefined ? 100 : a.hp);
         ACT.talking(o.g.userData.speaker, a.m || 0);
         const turn = a.pos[3] - o.g.rotation.y; o.g.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
+        const d = o.g.position.distanceTo(api.camera.position);
+        o.g.visible = d < api.view;
         if (o.mesh && o.mesh.userData.mixer) {
+          ball.center.copy(o.g.position); ball.center.y += 1;
+          o.mesh.visible = frustum.intersectsSphere(ball);
+          o.wait = (o.wait || 0) + api.dt;
+          const every = d < 20 ? 1 : d < 45 ? 3 : 6;
+          if (!o.g.visible || !o.mesh.visible || frame % every) continue;
+          const dt = Math.min(0.2, o.wait); o.wait = 0;
           api.play(o.mesh, a.a, a.v);
-          api.update(o.mesh, { dt: api.dt, ground: !['jump', 'air', 'fall'].includes(a.a), look: [a.ly, a.lp], point: a.pt, mouth: a.m, punching: a.p >= 0, punch: a.p >= 0 ? () => api.punch(a.p, o.mesh) : null });
+          api.update(o.mesh, { dt, ground: !['jump', 'air', 'fall'].includes(a.a), look: [a.ly, a.lp], point: a.pt, mouth: d < 20 ? a.m : 0, punching: a.p >= 0, punch: a.p >= 0 ? () => api.punch(a.p, o.mesh) : null });
         }
       }
     } };

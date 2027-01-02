@@ -266,6 +266,14 @@
     #modal-settings.active { display: flex; }
     .modal-card { width: 100%; max-width: 440px; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
     .modal-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .tab-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .tab-row button { padding: 8px 2px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .tab-row button.active { background: var(--brand); color: #fff; }
+    .tab-panel { display: flex; flex-direction: column; gap: 14px; }
+    .tab-panel[hidden] { display: none; }
+    .opt-row { display: flex; gap: 6px; }
+    .opt-btn { flex: 1; padding: 9px 4px; border-radius: 9px; font: inherit; font-size: 13px; font-weight: 600; background: rgba(255,255,255,0.06); color: var(--muted); border: 1px solid var(--border); cursor: pointer; }
+    .opt-btn.active { background: rgba(37, 99, 235, 0.25); color: #fff; border-color: var(--brand); }
 
     /* Error Overlay */
     #error-overlay {
@@ -449,15 +457,49 @@ body:has(#modal-settings.editing) #screen-game{z-index:10}
         <button id="btn-close-settings" class="btn btn-secondary btn-sm">ปิด</button>
       </div>
 
-      <div class="field-group">
-        <span class="field-label">ระดับกราฟิก</span>
-        <div class="preset-row" id="ingame-presets">
-          <button type="button" class="preset-btn" data-preset="low">Low</button>
-          <button type="button" class="preset-btn" data-preset="medium">Medium</button>
-          <button type="button" class="preset-btn" data-preset="high">High</button>
+      <div class="tab-row">
+        <button type="button" class="active" data-tab="tab-perf">ประสิทธิภาพ</button>
+        <button type="button" data-tab="tab-image">ภาพ</button>
+        <button type="button" data-tab="tab-view">ระยะมอง</button>
+        <button type="button" data-tab="tab-control">ควบคุม</button>
+      </div>
+
+      <div class="tab-panel" id="tab-perf">
+        <div class="field-group">
+          <span class="field-label">ชุดสำเร็จรูป</span>
+          <div class="preset-row" id="ingame-presets">
+            <button type="button" class="preset-btn" data-preset="low">Low</button>
+            <button type="button" class="preset-btn" data-preset="medium">Medium</button>
+            <button type="button" class="preset-btn" data-preset="high">High</button>
+          </div>
+        </div>
+        <div class="field-group">
+          <span class="field-label">จำกัด FPS</span>
+          <div class="opt-row" data-key="fps"><button type="button" class="opt-btn" data-v="30">30</button><button type="button" class="opt-btn" data-v="45">45</button><button type="button" class="opt-btn" data-v="60">60</button><button type="button" class="opt-btn" data-v="0">ไม่จำกัด</button></div>
+        </div>
+        <small id="perf-info" style="color:var(--muted)"></small>
+      </div>
+
+      <div class="tab-panel" id="tab-image" hidden>
+        <div class="field-group">
+          <span class="field-label">ความละเอียดภาพ</span>
+          <div class="opt-row" data-key="res"><button type="button" class="opt-btn" data-v="0.5">50%</button><button type="button" class="opt-btn" data-v="0.75">75%</button><button type="button" class="opt-btn" data-v="1">100%</button><button type="button" class="opt-btn" data-v="1.5">150%</button><button type="button" class="opt-btn" data-v="2">คมสุด</button></div>
+        </div>
+        <div class="field-group">
+          <span class="field-label">เงา</span>
+          <div class="opt-row" data-key="shadows"><button type="button" class="opt-btn" data-v="off">ปิด</button><button type="button" class="opt-btn" data-v="basic">ธรรมดา</button><button type="button" class="opt-btn" data-v="soft">นุ่มนวล</button></div>
         </div>
       </div>
 
+      <div class="tab-panel" id="tab-view" hidden>
+        <div class="field-group">
+          <span class="field-label">ระยะมองเห็น</span>
+          <div class="opt-row" data-key="view"><button type="button" class="opt-btn" data-v="60">ใกล้</button><button type="button" class="opt-btn" data-v="110">ปานกลาง</button><button type="button" class="opt-btn" data-v="175">ไกล</button><button type="button" class="opt-btn" data-v="260">ไกลมาก</button></div>
+        </div>
+        <small style="color:var(--muted)">ระยะใกล้ช่วยให้ลื่นขึ้น ของที่ไกลจะจางหายไปในหมอก</small>
+      </div>
+
+      <div class="tab-panel" id="tab-control" hidden>
       <div class="modal-row">
         <span style="font-size:14px;">ความไวการหมุนกล้อง</span>
         <input id="sens-slider" type="range" min="0.4" max="2.5" step="0.1" value="1.0" style="width:150px;" />
@@ -479,6 +521,7 @@ body:has(#modal-settings.editing) #screen-game{z-index:10}
           <div style="display:flex;gap:8px"><button id="btn-save-controls" class="btn btn-primary">บันทึก</button><button id="btn-reset-controls" class="btn btn-secondary">คืนค่า</button></div>
         </div>
       </div>
+      </div>
 
       <hr style="border:none; border-top:1px solid var(--border); margin:4px 0;">
 
@@ -493,6 +536,7 @@ body:has(#modal-settings.editing) #screen-game{z-index:10}
   <script src="env.js"></script>
   <script src="map.js"></script>
 <script src="actor.js"></script>
+<script src="optimize.js"></script>
   <script>
   (function () {
     'use strict';
@@ -591,32 +635,58 @@ body:has(#modal-settings.editing) #screen-game{z-index:10}
     sunLight.shadow.camera.far = 260;
     scene.add(sunLight);
 
-    function applyGraphicsPreset(preset) {
-      APP.preset = preset;
+    // ---------- ตั้งค่าภาพและประสิทธิภาพ (จำค่าไว้ในเครื่อง) ----------
+    const PRESETS = {
+      low: { fps: 60, res: 1, shadows: 'off', view: 110 },
+      medium: { fps: 60, res: 1.5, shadows: 'basic', view: 175 },
+      high: { fps: 0, res: 2, shadows: 'soft', view: 260 }
+    };
+    const CFG = Object.assign({ preset: 'low' }, PRESETS.low);
+    try { Object.assign(CFG, JSON.parse(localStorage.getItem('fw_settings') || '{}')); } catch (e) {}
+    scene.add(sunLight.target);
+    const SUN_OFFSET = sunLight.position.clone();
+    let shadowState = '';
+
+    function applySettings() {
       const dpr = window.devicePixelRatio || 1;
-      if (preset === 'low') {
-        renderer.setPixelRatio(Math.min(dpr, 1.0));
-        renderer.shadowMap.enabled = false;
-        scene.fog.near = 65; scene.fog.far = 175;
-      } else if (preset === 'medium') {
-        renderer.setPixelRatio(Math.min(dpr, 1.35));
-        renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = THREE.BasicShadowMap;
-        sunLight.shadow.mapSize.set(1024, 1024);
-        scene.fog.near = 85; scene.fog.far = 220;
-      } else {
-        renderer.setPixelRatio(Math.min(dpr, 2.0));
-        renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-        sunLight.shadow.mapSize.set(2048, 2048);
-        scene.fog.near = 100; scene.fog.far = 260;
+      renderer.setPixelRatio(CFG.res < 1 ? CFG.res : Math.min(dpr, CFG.res));
+      const on = CFG.shadows !== 'off', soft = CFG.shadows === 'soft';
+      if (shadowState !== CFG.shadows) {
+        shadowState = CFG.shadows;
+        renderer.shadowMap.enabled = on;
+        renderer.shadowMap.type = soft ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
+        sunLight.shadow.mapSize.setScalar(soft ? 2048 : 1024);
+        if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+        // เงาครอบเฉพาะรอบตัวผู้เล่น คมขึ้นและวาดน้อยลง
+        const r = soft ? 60 : 45, cam = sunLight.shadow.camera;
+        cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.updateProjectionMatrix();
+        scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
       }
+      scene.fog.near = CFG.view * 0.45; scene.fog.far = CFG.view;
+      camera.far = CFG.view + 60; camera.updateProjectionMatrix();
+      if (window.MapOpt) MapOpt.setView(CFG.view);
       renderer.setSize(window.innerWidth, window.innerHeight, false);
-      document.querySelectorAll('.preset-btn').forEach(b => {
-        b.classList.toggle('active', b.dataset.preset === preset);
-      });
+      document.querySelectorAll('.preset-btn').forEach(b => b.classList.toggle('active', b.dataset.preset === CFG.preset));
+      document.querySelectorAll('.opt-row[data-key] button').forEach(b => b.classList.toggle('active', b.dataset.v === String(CFG[b.parentNode.dataset.key])));
     }
-    applyGraphicsPreset('low');
+    function saveSettings() { try { localStorage.setItem('fw_settings', JSON.stringify(CFG)); } catch (e) {} }
+    function applyGraphicsPreset(preset) {
+      APP.preset = CFG.preset = preset;
+      Object.assign(CFG, PRESETS[preset]);
+      saveSettings(); applySettings();
+    }
+    document.querySelectorAll('.opt-row[data-key] button').forEach(b => b.addEventListener('click', () => {
+      const key = b.parentNode.dataset.key;
+      CFG[key] = key === 'shadows' ? b.dataset.v : Number(b.dataset.v);
+      CFG.preset = 'custom';
+      saveSettings(); applySettings();
+    }));
+    document.querySelectorAll('.tab-row button').forEach(b => b.addEventListener('click', () => {
+      document.querySelectorAll('.tab-row button').forEach(x => x.classList.toggle('active', x === b));
+      document.querySelectorAll('.tab-panel').forEach(p => { p.hidden = p.id !== b.dataset.tab; });
+    }));
+    APP.preset = CFG.preset;
+    applySettings();
 
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
@@ -650,7 +720,7 @@ body:has(#modal-settings.editing) #screen-game{z-index:10}
     }
 
     // ==================== 4. SCHOOL MAP ====================
-    const MAP = buildMap(scene);
+    const MAP = buildMap(scene); MapOpt.init(MAP);
 
     function buildCharacterMesh(cfg) {
       const root = new THREE.Group();
@@ -1601,8 +1671,26 @@ body:has(#modal-settings.editing) #screen-game{z-index:10}
     let fpsFrames = 0, fpsTimer = 0;
     const fpsEl = document.getElementById('hud-fps');
 
+    const perfEl = document.getElementById('perf-info');
+    let frameDue = 0;
+    // ตัดของที่มองไม่เห็นก่อนวาด และเลื่อนเงาตามผู้เล่น
+    function draw() {
+      MapOpt.update(camera);
+      if (renderer.shadowMap.enabled) {
+        const at = APP.mode === 'start' ? camera.position : playerState.pos;
+        sunLight.target.position.set(Math.round(at.x), 0, Math.round(at.z));
+        sunLight.position.copy(sunLight.target.position).add(SUN_OFFSET);
+      }
+      renderer.render(scene, camera);
+    }
+
     function animate(now) {
       requestAnimationFrame(animate);
+      if (CFG.fps) {
+        const step = 1000 / CFG.fps;
+        if (now < frameDue - 2) return;
+        frameDue = now - frameDue > step ? now + step : frameDue + step;
+      }
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
@@ -1610,6 +1698,7 @@ body:has(#modal-settings.editing) #screen-game{z-index:10}
       fpsTimer += dt;
       if (fpsTimer >= 0.5) {
         fpsEl.textContent = Math.round(fpsFrames / fpsTimer) + ' FPS';
+        perfEl.textContent = `${fpsEl.textContent} · วาด ${MapOpt.stats.shown}/${MapOpt.stats.total} ชิ้นของแมพ`;
         fpsFrames = 0; fpsTimer = 0;
       }
 
@@ -1617,7 +1706,7 @@ body:has(#modal-settings.editing) #screen-game{z-index:10}
         const t = now * 0.00025;
         camera.position.set(-2 + Math.sin(t) * 14, 8, 100 + Math.cos(t) * 4);
         camera.lookAt(-4, 3, 66);
-        renderer.render(scene, camera);
+        draw();
         return;
       }
 
@@ -1637,7 +1726,7 @@ body:has(#modal-settings.editing) #screen-game{z-index:10}
         const tall = Math.max(1, (playerMesh.userData.height || 0) / 1.9);
         if (tall > 1) { const y = by + ty * tall; camera.position.set(playerState.pos.x, y + Math.sin(creatorTilt) * dist * tall, playerState.pos.z + Math.cos(creatorTilt) * dist * tall); camera.lookAt(playerState.pos.x, y, playerState.pos.z); }
         placeCross();
-        renderer.render(scene, camera);
+        draw();
         return;
       }
       camera.clearViewOffset();
@@ -1785,9 +1874,9 @@ body:has(#modal-settings.editing) #screen-game{z-index:10}
       nearDoor = APP.paused ? null : MAP.near(playerState.pos.x, playerState.pos.y, playerState.pos.z);
       doorBtn.style.display = nearDoor ? 'block' : 'none';
       if (nearDoor) doorBtn.textContent = (nearDoor.open ? 'ปิด' : 'เปิด') + (nearDoor.seg ? nearDoor.id : 'ประตู') + ' (E)';
-      if (window.NET) NET.tick(scene, playerState, { cfg: charConfig, ready: c => !!DATA && (pwList(c) || []).length > 0, build: buildModularMesh, play, punch: punchPose, update: ACT.update, dt: Math.min(0.1, (performance.now() - (NET.prev || performance.now())) / 1000) });
+      if (window.NET) NET.tick(scene, playerState, { cfg: charConfig, ready: c => !!DATA && (pwList(c) || []).length > 0, build: buildModularMesh, play, punch: punchPose, update: ACT.update, camera, view: CFG.view, dt: Math.min(0.1, (performance.now() - (NET.prev || performance.now())) / 1000) });
       if (window.NET) NET.prev = performance.now();
-        renderer.render(scene, camera);
+      draw();
     }
 
     requestAnimationFrame(animate);
