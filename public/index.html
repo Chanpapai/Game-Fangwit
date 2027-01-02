@@ -456,6 +456,7 @@ body:has(#modal-settings.editing) #screen-game{z-index:10}
         <h3 style="margin:0;">เมนู & ตั้งค่า</h3>
         <button id="btn-close-settings" class="btn btn-secondary btn-sm">ปิด</button>
       </div>
+      <small style="opacity:.7">ต้นไม้ เสาไฟ ร่ม: "Asia 3D Assets" by PandhuWibowo (<a href="https://github.com/PandhuWibowo/asia-3d-assets" target="_blank" rel="noopener" style="color:inherit">github</a>), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:inherit">CC BY 4.0</a>, ปรับแก้แล้ว</small>
 
       <div class="tab-row">
         <button type="button" class="active" data-tab="tab-perf">ประสิทธิภาพ</button>
@@ -537,6 +538,8 @@ body:has(#modal-settings.editing) #screen-game{z-index:10}
   <script src="map.js"></script>
 <script src="actor.js"></script>
 <script src="optimize.js"></script>
+<script src="vendor/GLTFLoader.js"></script>
+<script src="thai.js"></script>
   <script>
   (function () {
     'use strict';
@@ -721,6 +724,7 @@ body:has(#modal-settings.editing) #screen-game{z-index:10}
 
     // ==================== 4. SCHOOL MAP ====================
     const MAP = buildMap(scene); MapOpt.init(MAP);
+    try { window.THAI = buildThaiTown(MAP); } catch (e) { console.error('สร้างย่านชุมชนไม่สำเร็จ', e); }
 
     function buildCharacterMesh(cfg) {
       const root = new THREE.Group();

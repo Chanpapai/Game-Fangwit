@@ -191,5 +191,5 @@ window.MapOpt = (() => {
     stats = { shown, total: cells.length, occluded: hidden };
   }
 
-  return { init, instanced, update, setView(v) { view = v; last = 0; }, get view() { return view; }, get stats() { return stats; }, cells, occluders };
+  return { add, init, instanced, update, setView(v) { view = v; last = 0; }, get view() { return view; }, get stats() { return stats; }, cells, occluders };
 })();
