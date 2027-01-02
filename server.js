@@ -39,6 +39,7 @@ async function createServer(db) {
       r.json(out);
     } catch (e) { console.error(e.message); r.sendStatus(500); }
   });
+  const send = (ws, o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
   let queue = Promise.resolve(); // จองทีละคน กันสองคนกดพร้อมกันแล้วได้ตัวเดียวกัน
   app.post('/api/skin', (q, r) => {
     queue = queue.then(async () => {
@@ -48,7 +49,7 @@ async function createServer(db) {
       if (cur && cur.token_hash !== p.token_hash && active(cur)) return r.status(409).json({ by: cur.ic_name });
       await db.query('DELETE FROM skins WHERE token_hash=$1 OR skin=$2', [p.token_hash, skin]);
       await db.query('INSERT INTO skins (skin,token_hash,ic_name,last_seen) VALUES ($1,$2,$3,$4)', [skin, p.token_hash, p.ic_name, Date.now()]);
-      for (const v of live.values()) if (v.th === p.token_hash) v.skin = skin;
+      for (const v of live.values()) { if (v.th === p.token_hash) v.skin = skin; send(v.ws, { skins: true }); } // แจ้งทุกคนให้อัปเดตกากบาททันที
       r.json({ ok: true });
     }).catch(e => { console.error(e.message); if (!r.headersSent) r.sendStatus(500); });
   });
@@ -60,7 +61,6 @@ async function createServer(db) {
   });
   app.use(express.static(path.join(__dirname, 'public')));
   const server = http.createServer(app), wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16384 });
-  const send = (ws, o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
   // ต่อย: โดนคนที่ใกล้ที่สุดข้างหน้า ระยะ 1.6 ม.
   function hit(me) {
     const now = Date.now();
@@ -97,10 +97,12 @@ async function createServer(db) {
       if (typeof m.door === 'string' && m.door.length <= 40 && (m.door in doors || Object.keys(doors).length < 100)) { doors[m.door] = !!m.open; return; }
       if ([m.x, m.y, m.z, m.r].every(Number.isFinite)) {
         me.pos = [m.x, m.y, m.z, m.r];
+        const num = (v, lo, hi) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0;
         const ok = (v, re) => typeof v === 'string' && re.test(v) ? v : null;
         // แสดงได้เฉพาะตัวละครที่ตัวเองจองไว้
         me.look = { c: m.c === me.skin ? ok(m.c, SKIN) : null, g: m.g === 'f' ? 'f' : 'm', h: ok(m.h, /^#[0-9a-f]{6}$/i), s: ok(m.s, /^#[0-9a-f]{6}$/i),
-          a: ok(m.a, /^[a-zA-Z]{1,12}$/) || 'idle', v: Number.isFinite(m.v) ? Math.min(3, Math.max(0.1, m.v)) : 1, p: Number.isFinite(m.p) ? Math.min(1, m.p) : -1 };
+          a: ok(m.a, /^[a-zA-Z]{1,12}$/) || 'idle', v: Number.isFinite(m.v) ? Math.min(3, Math.max(0.1, m.v)) : 1, p: Number.isFinite(m.p) ? Math.min(1, m.p) : -1,
+          ly: num(m.ly, -3.2, 3.2), lp: num(m.lp, -1.6, 1.6), pt: m.pt === true, m: num(m.m, 0, 1) };
       }
     });
     ws.on('close', () => { const me = live.get(id); live.delete(id); if (me) seen(me.th); });

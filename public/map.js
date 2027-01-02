@@ -233,14 +233,14 @@ function setDoor(id,open){const d=doors.find(d=>d.id===id);if(!d||d.open===open)
  if(d.seg){if(open){const i=fences.indexOf(d.seg);if(i>=0)fences.splice(i,1)}else fences.push(d.seg)}
  else if(open){const i=col.indexOf(d.c);if(i>=0)col.splice(i,1)}else col.push(d.c)}
 function segD(x,z,[a,b]){const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz)));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)}
-const hit=(x,z,y,c)=>x+.3>c.x0&&x-.3<c.x1&&z+.3>c.z0&&z-.3<c.z1&&y+.45<c.y1&&y+1.7>c.y0;
+const hit=(x,z,y,c,t=1.7)=>x+.3>c.x0&&x-.3<c.x1&&z+.3>c.z0&&z-.3<c.z1&&y+.45<c.y1&&y+t>c.y0;
 return {
  spawn:{x:-2,y:RH,z:84}, doors, defaults, setDoor,
  floorAt(x,z,y){let h=hAt(x,z);for(const s of surf)if(x>=s.x0&&x<=s.x1&&z>=s.z0&&z<=s.z1){const v=s.h(x);if(v<=y+.5&&v>h)h=v}return h},
  // (fx,fz) = ตำแหน่งปัจจุบัน: ถ้าติดในประตูที่เพื่อนเพิ่งปิด ให้เดินออกได้
- blocked(x,z,py,fx,fz){if(Math.abs(x)>200||z>130||z<-200||hAt(x,z)-py>.5)return true;
+ blocked(x,z,py,fx,fz,tall){if(Math.abs(x)>200||z>130||z<-200||hAt(x,z)-py>.5)return true;
   if(py-hAt(x,z)<1.9&&fences.some(f=>segD(x,z,f)<.45&&!(segD(fx,fz,f)<.45&&segD(x,z,f)>segD(fx,fz,f))))return true;
-  return col.some(c=>hit(x,z,py,c)&&!(doors.some(d=>d.c===c)&&hit(fx,fz,py,c)))},
+  return col.some(c=>hit(x,z,py,c,tall)&&!(doors.some(d=>d.c===c)&&hit(fx,fz,py,c,tall)))},
  camBlocked(x,y,z){return y<hAt(x,z)+.35||col.some(c=>x>c.x0-.15&&x<c.x1+.15&&y>c.y0-.15&&y<c.y1+.15&&z>c.z0-.15&&z<c.z1+.15)},
  // ประตูใกล้ที่สุดที่กดได้
  near(x,y,z){let best=null,nd=1.9;for(const d of doors){const q=d.seg?segD(x,z,d.seg)*.6:Math.hypot(x-d.x,z-d.z);if(q<nd&&Math.abs(y-d.y)<1){best=d;nd=q}}return best},

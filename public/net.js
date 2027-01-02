@@ -19,6 +19,7 @@
     ws.onclose = () => { [...peers.keys()].forEach(drop); myId = null; setTimeout(enter, 3000); };
     ws.onmessage = e => {
       const m = JSON.parse(e.data);
+      if (m.skins && NET.onskins) NET.onskins();
       if (m.you) { myId = m.you; if (NET.onjoin) NET.onjoin(); }
       else if (m.rtc) signal(m.rtc.from, m.rtc.data);
       else if (m.players) { NET.list = m.players; if (window.setHp && Number.isFinite(m.hp)) window.setHp(m.hp); NET.doors = m.doors || {}; syncDoors(); syncPeers(); }
@@ -96,7 +97,15 @@
     rangeBtn.textContent = '📢 ' + RANGES[range][0] + ' ' + RANGES[range][1] + ' ม.';
     modeBtn.textContent = 'โหมด: ' + (holdMode ? 'กดค้าง' : 'กดเปิด/ปิด');
   }
-  let wanted = false, asking = false;
+  let wanted = false, asking = false, meter = null, wave = null;
+  // ความดังเสียงไมค์ตัวเอง 0..1 ใช้ขยับปาก
+  function voice() {
+    if (!talking || !mic) return 0;
+    if (!meter) { const c = audio(); meter = c.createAnalyser(); meter.fftSize = 512; wave = new Uint8Array(meter.fftSize); c.createMediaStreamSource(mic).connect(meter); }
+    meter.getByteTimeDomainData(wave);
+    let sum = 0; for (const v of wave) sum += ((v - 128) / 128) ** 2;
+    return Math.max(0, Math.min(1, (Math.sqrt(sum / wave.length) - 0.012) * 9));
+  }
   async function talk(on) {
     wanted = on;
     if (on && !mic) {
@@ -129,6 +138,7 @@
     g.add(body, tag, bg, fg); scene.add(g); return g;
   }
   window.NET = { list: [], doors: {},
+    voice, ringRadius: () => active && talking ? RANGES[range][1] : 0,
     setActive(on) { active = on; bar.style.display = on ? 'flex' : 'none'; if (!on) talk(false); },
     setMap(m) { map = m; },
     hit() {
@@ -155,7 +165,7 @@
       me = p.pos;
       if (performance.now() - last > 100) {
         last = performance.now(); const c = api.cfg, t = c.tints || {};
-        send({ x: p.pos.x, y: p.pos.y, z: p.pos.z, r: p.rotY, c: c.costume, g: c.gender, h: t.hair, s: t.skin, a: this.anim, v: this.rate, p: this.punch, vr: RANGES[range][1] });
+        send({ x: p.pos.x, y: p.pos.y, z: p.pos.z, r: p.rotY, c: c.costume, g: c.gender, h: t.hair, s: t.skin, a: this.anim, v: this.rate, p: this.punch, vr: RANGES[range][1], ly: this.look && this.look[0], lp: this.look && this.look[1], pt: !!this.point, m: Math.round(voice() * 100) / 100 });
       }
       const ids = new Set(this.list.map(a => a.id));
       for (const [id, o] of others) if (!ids.has(id)) { scene.remove(o.g); others.delete(id); }
@@ -172,7 +182,10 @@
         o.g.position.x += (a.pos[0] - o.g.position.x) * k; o.g.position.y += (a.pos[1] - o.g.position.y) * k; o.g.position.z += (a.pos[2] - o.g.position.z) * k;
         o.g.userData.setHp(a.hp === undefined ? 100 : a.hp);
         const turn = a.pos[3] - o.g.rotation.y; o.g.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
-        if (o.mesh && o.mesh.userData.mixer) { api.play(o.mesh, a.a, a.v); o.mesh.userData.mixer.update(api.dt); if (a.p >= 0) api.punch(a.p, o.mesh); }
+        if (o.mesh && o.mesh.userData.mixer) {
+          api.play(o.mesh, a.a, a.v);
+          api.update(o.mesh, { dt: api.dt, ground: !['jump', 'air', 'fall'].includes(a.a), look: [a.ly, a.lp], point: a.pt, mouth: a.m, punching: a.p >= 0, punch: a.p >= 0 ? () => api.punch(a.p, o.mesh) : null });
+        }
       }
     } };
   box.querySelector('form').onsubmit = async e => {
