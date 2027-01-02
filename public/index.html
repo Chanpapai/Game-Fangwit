@@ -1085,15 +1085,24 @@ body:has(#modal-settings.editing) #screen-game{z-index:10}
     const lookZone = document.getElementById('touch-look-zone');
     const mobileInput = { x: 0, y: 0, run: false, jump: false };
     let joyTouchId = null;
+    let layoutEditing = false; // ตอนจัดปุ่ม: ลากได้อย่างเดียว ห้ามเดิน/กดใช้งาน
+    // ปุ่มกดได้แม้มีนิ้วอื่นกดค้างอยู่ (click ไม่ทำงานกับนิ้วที่สอง)
+    window.tap = (el, fn) => {
+      el.style.touchAction = 'none';
+      el.addEventListener('pointerup', e => { if (e.button === 0) fn(); });
+      el.addEventListener('click', e => { if (e.detail === 0) fn(); }); // คีย์บอร์ด
+    };
 
+    joyZone.style.touchAction = 'none';
     joyZone.addEventListener('touchstart', (e) => {
+      if (layoutEditing) return;
       const t = e.changedTouches[0];
       joyTouchId = t.identifier;
       updateJoystick(t);
     }, { passive: true });
     joyZone.addEventListener('touchmove', (e) => {
       for (const t of e.changedTouches) {
-        if (t.identifier === joyTouchId) updateJoystick(t);
+        if (t.identifier === joyTouchId && !layoutEditing) updateJoystick(t);
       }
     }, { passive: true });
     function resetJoystick() {
@@ -1194,7 +1203,7 @@ body:has(#modal-settings.editing) #screen-game{z-index:10}
         if(gap)APP.camDist=Math.max(1.5,Math.min(11,APP.camDist*gap/d));gap=d;}});
     for(const n of ['pointerup','pointercancel'])lookZone.addEventListener(n,e=>{touches.delete(e.pointerId);gap=0;});
 
-    document.getElementById('m-btn-cam').addEventListener('click', toggleCameraMode);
+    tap(document.getElementById('m-btn-cam'), () => { if (!layoutEditing) toggleCameraMode(); });
 
     // ==================== 7. UI & SCREEN NAVIGATION ====================
     const screens = {
@@ -1447,17 +1456,20 @@ body:has(#modal-settings.editing) #screen-game{z-index:10}
       const id=controlSelect.value,v={...controlDefaults[id],...(controlLayout[id]||{})};
       v.size=Number(controlSize.value);controlLayout[id]=v;controlSizeLabel.textContent=v.size;applyControlLayout();
     });
-    let layoutEditing=false;
+    function saveLayout(){try{localStorage.setItem('fangwit_touch_layout_v1',JSON.stringify(controlLayout));}catch(e){}}
+    function releaseInputs(){resetJoystick();mobileInput.run=mobileInput.jump=false;for(const k in keys)keys[k]=false;}
+    function setLayoutEditing(on){
+      layoutEditing=on;releaseInputs();
+      controlsRoot.classList.toggle('layout-edit',on);settingsModal.classList.toggle('editing',on);
+      controlEditor.style.display=on?'flex':'none';
+      document.getElementById('btn-edit-controls').textContent=on?'เสร็จสิ้นการจัดปุ่ม':'จัดตำแหน่ง / ปรับขนาดปุ่ม';
+      if(on)mobileControlsEl.classList.add('active');
+      else mobileControlsEl.classList.toggle('active',APP.mode==='game'&&APP.showTouchControls);
+    }
     document.getElementById('btn-edit-controls').addEventListener('click',()=>{
-      layoutEditing=!layoutEditing;controlsRoot.classList.toggle('layout-edit',layoutEditing);settingsModal.classList.toggle('editing',layoutEditing);
-      controlEditor.style.display=layoutEditing?'flex':'none';
-      document.getElementById('btn-edit-controls').textContent=layoutEditing?'เสร็จสิ้นการจัดปุ่ม':'จัดตำแหน่ง / ปรับขนาดปุ่ม';
-      if(layoutEditing){APP.paused=true;mobileControlsEl.classList.add('active');}
-      else{APP.paused=false;settingsModal.classList.remove('active');}
+      if(layoutEditing)toggleSettingsModal();else setLayoutEditing(true);
     });
-    document.getElementById('btn-save-controls').addEventListener('click',()=>{
-      try{localStorage.setItem('fangwit_touch_layout_v1',JSON.stringify(controlLayout));}catch(e){}
-    });
+    document.getElementById('btn-save-controls').addEventListener('click',saveLayout);
     document.getElementById('btn-reset-controls').addEventListener('click',()=>{
       controlLayout={};applyControlLayout();refreshControlSize();
     });
@@ -1481,11 +1493,13 @@ body:has(#modal-settings.editing) #screen-game{z-index:10}
     function toggleSettingsModal() {
       APP.paused = !APP.paused;
       settingsModal.classList.toggle('active', APP.paused);
+      releaseInputs();
+      if (!APP.paused && layoutEditing) { saveLayout(); setLayoutEditing(false); } // ปิดเมนู = จบการจัดปุ่ม
     }
 
-    document.getElementById('btn-toggle-cam').addEventListener('click', toggleCameraMode);
-    document.getElementById('btn-toggle-hud').addEventListener('click', toggleHUD);
-    document.getElementById('btn-open-settings').addEventListener('click', toggleSettingsModal);
+    tap(document.getElementById('btn-toggle-cam'), toggleCameraMode);
+    tap(document.getElementById('btn-toggle-hud'), toggleHUD);
+    tap(document.getElementById('btn-open-settings'), toggleSettingsModal);
     document.getElementById('btn-close-settings').addEventListener('click', toggleSettingsModal);
 
     document.getElementById('sens-slider').addEventListener('input', (e) => {

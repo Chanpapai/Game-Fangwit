@@ -109,8 +109,8 @@
   }
   micBtn.onpointerdown = e => { e.preventDefault(); if (holdMode) { micBtn.setPointerCapture(e.pointerId); talk(true); } else talk(!talking); };
   micBtn.onpointerup = micBtn.onpointercancel = () => { if (holdMode) talk(false); };
-  rangeBtn.onclick = () => { range = (range + 1) % RANGES.length; paint(); rangeBtn.blur(); };
-  modeBtn.onclick = () => { holdMode = !holdMode; talk(false); modeBtn.blur(); };
+  tap(rangeBtn, () => { range = (range + 1) % RANGES.length; paint(); rangeBtn.blur(); });
+  tap(modeBtn, () => { holdMode = !holdMode; talk(false); modeBtn.blur(); });
   const typing = e => /INPUT|TEXTAREA/.test(e.target.tagName);
   addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat && active && !typing(e)) talk(holdMode || !talking); });
   addEventListener('keyup', e => { if (e.code === 'KeyT' && holdMode) talk(false); });
